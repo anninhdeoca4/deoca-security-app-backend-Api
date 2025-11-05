@@ -1,0 +1,145 @@
+﻿using Infrastructure.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Infrastructure.Persistence
+{
+    public partial class AppDbContext : DbContext
+    {
+        public AppDbContext() { }
+
+        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+        public virtual DbSet<Employee> Employees => Set<Employee>();
+        public virtual DbSet<AttendanceLog> AttendanceLogs => Set<AttendanceLog>();
+        public virtual DbSet<Department> Departments => Set<Department>();
+        public virtual DbSet<Report> Reports => Set<Report>();
+        public virtual DbSet<Position> Positions => Set<Position>();
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            if (!optionsBuilder.IsConfigured)
+            {
+                optionsBuilder.UseNpgsql("Host=localhost;Database=dc;Username=postgres;Password=Abcd1234");
+            }
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            // === Employee ===
+            modelBuilder.Entity<Employee>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+
+                entity.Property(e => e.Code).HasMaxLength(10).IsRequired();
+                entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.Phone).HasMaxLength(15).IsRequired();
+                entity.Property(e => e.Email).HasMaxLength(100);
+                entity.Property(e => e.AvatarUrl).HasMaxLength(500);
+                entity.Property(e => e.Status).HasDefaultValue(1);
+
+                // Index unique
+                entity.HasIndex(e => e.Code).IsUnique();
+                entity.HasIndex(e => e.Phone).IsUnique();
+                entity.HasIndex(e => e.Email).IsUnique();
+
+                // Quan hệ với Position (string → int)
+                entity.Property(e => e.PositionId)
+                      .HasMaxLength(10)
+                      .HasConversion<int>(); // Chuyển string → int
+
+                entity.HasOne<Position>()
+                      .WithMany(p => p.Employees)
+                      .HasForeignKey(e => e.PositionId)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                // Quan hệ với Department
+                entity.Property(e => e.DepartmentId)
+                      .HasMaxLength(10)
+                      .HasConversion<int>();
+
+                entity.HasOne<Department>()
+                      .WithMany(d => d.Employees)
+                      .HasForeignKey(e => e.DepartmentId)
+                      .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // === Department ===
+            modelBuilder.Entity<Department>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+
+                entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.Description).HasMaxLength(500);
+
+                // Sửa: Dùng decimal thay vì long cho tọa độ
+                entity.Property(e => e.Longitude)
+                      .HasColumnType("numeric(9,6)")
+                      .HasConversion<decimal>();
+
+                entity.Property(e => e.Latitude)
+                      .HasColumnType("numeric(9,6)")
+                      .HasConversion<decimal>();
+            });
+
+            // === AttendanceLog ===
+            modelBuilder.Entity<AttendanceLog>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+
+                entity.Property(e => e.CheckInTime).HasColumnType("timestamp").IsRequired();
+                entity.Property(e => e.CheckOutTime).HasColumnType("timestamp");
+
+                entity.Property(e => e.Note).HasMaxLength(500);
+
+                // Sửa: Dùng decimal cho tọa độ
+                entity.Property(e => e.Longitude)
+                      .HasColumnType("numeric(9,6)")
+                      .HasConversion<decimal?>(); // nullable
+
+                entity.Property(e => e.Latitude)
+                      .HasColumnType("numeric(9,6)")
+                      .HasConversion<decimal?>();
+
+                // Quan hệ
+                entity.HasOne(a => a.Employee)
+                      .WithMany(e => e.AttendanceLogs)
+                      .HasForeignKey(a => a.EmployeeId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // === Report ===
+            modelBuilder.Entity<Report>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+
+                entity.Property(e=>e.CreatedAt).HasColumnType("timestamp").IsRequired();
+
+                entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
+                entity.Property(e => e.ImageUrl).HasMaxLength(500);
+
+                entity.HasOne(r => r.AttendanceLog)
+                      .WithMany(a => a.Reports)
+                      .HasForeignKey(r => r.AttendanceLogId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // === Position ===
+            modelBuilder.Entity<Position>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+
+                entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            });
+
+            OnModelCreatingPartial(modelBuilder);
+        }
+
+        partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+    }
+}
