@@ -1,0 +1,32 @@
+using API.Extentions;
+using Application;
+using Application.DTO;
+using Application.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class AuthController(IAuthService authService) : ControllerBase
+    {
+        [HttpPost("token")]
+        public async Task<IActionResult> GenerateToken(LoginRequest request)
+        {
+            var code = request.Code;
+            try
+            {
+                var token = await authService.GenerateToken(code);
+                return BaseResponse<string>.SuccessReturn(token).ToActionResult();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return BaseResponse<string>.Unauthorized().ToActionResult();
+            }
+            catch (Exception ex)
+            {
+                return BaseResponse<string>.InternalServerError(ex.Message).ToActionResult();
+            }
+        }
+    }
+}

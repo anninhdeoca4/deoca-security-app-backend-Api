@@ -15,22 +15,23 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Report> Reports => Set<Report>();
         public virtual DbSet<Position> Positions => Set<Position>();
 
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            if (!optionsBuilder.IsConfigured)
-            {
-                optionsBuilder.UseNpgsql("Host=localhost;Database=dc;Username=postgres;Password=Abcd1234");
-            }
-        }
+        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        //{
+        //    if (!optionsBuilder.IsConfigured)
+        //    {
+        //        optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
+        //    }
+        //}
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // === Employee ===
             modelBuilder.Entity<Employee>(entity =>
             {
+                // Primary Key auto-increment interger
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).UseIdentityByDefaultColumn();
-
+                // Properties
                 entity.Property(e => e.Code).HasMaxLength(10).IsRequired();
                 entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
                 entity.Property(e => e.Phone).HasMaxLength(15).IsRequired();
@@ -51,9 +52,9 @@ namespace Infrastructure.Persistence
                 entity.HasOne<Position>()
                       .WithMany(p => p.Employees)
                       .HasForeignKey(e => e.PositionId)
-                      .OnDelete(DeleteBehavior.SetNull);
+                      .OnDelete(DeleteBehavior.Cascade);
 
-                // Quan hệ với Department
+                // Quan hệ với Department (string → int)
                 entity.Property(e => e.DepartmentId)
                       .HasMaxLength(10)
                       .HasConversion<int>();
@@ -61,12 +62,13 @@ namespace Infrastructure.Persistence
                 entity.HasOne<Department>()
                       .WithMany(d => d.Employees)
                       .HasForeignKey(e => e.DepartmentId)
-                      .OnDelete(DeleteBehavior.SetNull);
+                      .OnDelete(DeleteBehavior.Cascade);
             });
 
             // === Department ===
             modelBuilder.Entity<Department>(entity =>
             {
+                // Primary Key auto-increment interger
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).UseIdentityByDefaultColumn();
 
@@ -75,12 +77,10 @@ namespace Infrastructure.Persistence
 
                 // Sửa: Dùng decimal thay vì long cho tọa độ
                 entity.Property(e => e.Longitude)
-                      .HasColumnType("numeric(9,6)")
-                      .HasConversion<decimal>();
+                      .HasColumnType("double precision");
 
                 entity.Property(e => e.Latitude)
-                      .HasColumnType("numeric(9,6)")
-                      .HasConversion<decimal>();
+                      .HasColumnType("double precision");
             });
 
             // === AttendanceLog ===
@@ -96,12 +96,10 @@ namespace Infrastructure.Persistence
 
                 // Sửa: Dùng decimal cho tọa độ
                 entity.Property(e => e.Longitude)
-                      .HasColumnType("numeric(9,6)")
-                      .HasConversion<decimal?>(); // nullable
+                      .HasColumnType("double precision");
 
                 entity.Property(e => e.Latitude)
-                      .HasColumnType("numeric(9,6)")
-                      .HasConversion<decimal?>();
+                      .HasColumnType("double precision");
 
                 // Quan hệ
                 entity.HasOne(a => a.Employee)

@@ -15,9 +15,7 @@ namespace Infrastructure.Entities
         public string? Email { get; set; }
         public string? AvatarUrl { get; set; }
         public required int PositionId { get; set; }
-        //public Position? Position { get; set; }
         public required int DepartmentId { get; set; }
-        //public Department? Department { get; set; }
         public int Status { get; set; }
         //  Navigation property
         public ICollection<AttendanceLog>? AttendanceLogs { get; set; }

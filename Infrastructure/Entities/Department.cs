@@ -1,18 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace Infrastructure.Entities
+﻿namespace Infrastructure.Entities
 {
     public class Department
     {
         public required int Id { get; set; }
         public required string Name { get; set; }
         public string? Description { get; set; }
-        public long Longitude { get; set; }
-        public long Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public double? Latitude { get; set; }
         // Navigation property
         public ICollection<Employee>? Employees { get; set; } = [];
     }
