@@ -1,7 +1,7 @@
 using API.Extentions;
 using Application;
 using Application.DTO;
-using Application.Services;
+using Application.Interfaces.Service;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers
@@ -17,7 +17,7 @@ namespace API.Controllers
             try
             {
                 var token = await authService.GenerateToken(code);
-                return BaseResponse<string>.SuccessReturn(token).ToActionResult();
+                return BaseResponse<LoginRespone>.SuccessReturn(token).ToActionResult();
             }
             catch (UnauthorizedAccessException)
             {

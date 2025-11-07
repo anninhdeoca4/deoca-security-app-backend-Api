@@ -7,5 +7,5 @@ public interface IDeleteRepository
     /// </summary>
     /// <param name="id">Id của entity cần xóa</param>
     /// <returns></returns>
-    Task DeleteByIdAsync(string id);
+    Task DeleteByIdAsync(int id);
 }

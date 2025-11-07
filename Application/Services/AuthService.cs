@@ -1,4 +1,3 @@
-using Application.Services;
 using Infrastructure.Entities;
 using Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;
@@ -6,17 +5,20 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using Application.Interfaces.Service;
+using Application.DTO;
 
-namespace Application.Interfaces.Service;
+namespace Application.Services;
 
 public class AuthService(IConfiguration configuration, IEmployeeRepository employeeRepository, IPositionRepository positionRepository) : IAuthService
 {
-    public async Task<string> GenerateToken(string code)
+    public async Task<LoginRespone> GenerateToken(string code)
     {
         // Implementation to generate JWT token for the employee
         var employee = await employeeRepository.GetByPropertyAsync(e => e.Code == code) ?? throw new Exception("Employee not found");
         var position = await positionRepository.GetByIdAsync(employee.PositionId);
-        return GenerateJwtToken(employee, position?.Name);
+        var token = GenerateJwtToken(employee, position?.Name);
+        return new LoginRespone { Code = code, Token = token, Username = employee.Name };
     }
 
     private string GenerateJwtToken(Employee employee, string? positionName = null)

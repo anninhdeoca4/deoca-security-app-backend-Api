@@ -1,6 +1,7 @@
+using Application.DTO;
 using System;
 
-namespace Application.Services;
+namespace Application.Interfaces.Service;
 
 public interface IAuthService
 {
@@ -9,5 +10,5 @@ public interface IAuthService
     /// </summary>
     /// <param name="code">Employee code Ex:DC012</param>
     /// <returns></returns>
-    Task<string> GenerateToken(string code);
+    Task<LoginRespone> GenerateToken(string code);
 }
