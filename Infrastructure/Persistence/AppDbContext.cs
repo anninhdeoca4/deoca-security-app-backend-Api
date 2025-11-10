@@ -1,4 +1,5 @@
-﻿using Infrastructure.Entities;
+﻿// Infrastructure.Persistence/AppDbContext.cs
+using Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence
@@ -6,7 +7,6 @@ namespace Infrastructure.Persistence
     public partial class AppDbContext : DbContext
     {
         public AppDbContext() { }
-
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
         public virtual DbSet<Employee> Employees => Set<Employee>();
@@ -14,24 +14,24 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Department> Departments => Set<Department>();
         public virtual DbSet<Report> Reports => Set<Report>();
         public virtual DbSet<Position> Positions => Set<Position>();
+        public virtual DbSet<Location> Locations => Set<Location>();
 
-        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        //{
-        //    if (!optionsBuilder.IsConfigured)
-        //    {
-        //        optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
-        //    }
-        //}
+      //   protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+      //   {
+      //       if (!optionsBuilder.IsConfigured)
+      //       {
+      //           optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
+      //       }
+      //   }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // === Employee ===
             modelBuilder.Entity<Employee>(entity =>
             {
-                // Primary Key auto-increment interger
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).UseIdentityByDefaultColumn();
-                // Properties
+
                 entity.Property(e => e.Code).HasMaxLength(10).IsRequired();
                 entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
                 entity.Property(e => e.Phone).HasMaxLength(15).IsRequired();
@@ -39,22 +39,25 @@ namespace Infrastructure.Persistence
                 entity.Property(e => e.AvatarUrl).HasMaxLength(500);
                 entity.Property(e => e.Status).HasDefaultValue(1);
 
-                // Index unique
                 entity.HasIndex(e => e.Code).IsUnique();
                 entity.HasIndex(e => e.Phone).IsUnique();
                 entity.HasIndex(e => e.Email).IsUnique();
 
-                // Quan hệ với Position (string → int)
+                // SỬA: LocaltionId → LocationId
+                entity.HasOne<Location>()
+                      .WithMany(l => l.Employees)
+                      .HasForeignKey(e => e.LocationId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
                 entity.Property(e => e.PositionId)
                       .HasMaxLength(10)
-                      .HasConversion<int>(); // Chuyển string → int
+                      .HasConversion<int>();
 
                 entity.HasOne<Position>()
                       .WithMany(p => p.Employees)
                       .HasForeignKey(e => e.PositionId)
                       .OnDelete(DeleteBehavior.Cascade);
 
-                // Quan hệ với Department (string → int)
                 entity.Property(e => e.DepartmentId)
                       .HasMaxLength(10)
                       .HasConversion<int>();
@@ -65,22 +68,23 @@ namespace Infrastructure.Persistence
                       .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // === Department ===
+            // === Department (CÓ TỌA ĐỘ - VỊ TRÍ PHÒNG BAN) ===
             modelBuilder.Entity<Department>(entity =>
             {
-                // Primary Key auto-increment interger
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).UseIdentityByDefaultColumn();
 
                 entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
                 entity.Property(e => e.Description).HasMaxLength(500);
 
-                // Sửa: Dùng decimal thay vì long cho tọa độ
+                // VỊ TRÍ PHÒNG BAN - DÙNG ĐỂ KIỂM TRA CHẤM CÔNG
                 entity.Property(e => e.Longitude)
-                      .HasColumnType("double precision");
+                      .HasColumnType("double precision")
+                      .IsRequired(); // BẮT BUỘC
 
                 entity.Property(e => e.Latitude)
-                      .HasColumnType("double precision");
+                      .HasColumnType("double precision")
+                      .IsRequired(); // BẮT BUỘC
             });
 
             // === AttendanceLog ===
@@ -91,21 +95,23 @@ namespace Infrastructure.Persistence
 
                 entity.Property(e => e.CheckInTime).HasColumnType("timestamp").IsRequired();
                 entity.Property(e => e.CheckOutTime).HasColumnType("timestamp");
-
                 entity.Property(e => e.Note).HasMaxLength(500);
 
-                // Sửa: Dùng decimal cho tọa độ
-                entity.Property(e => e.Longitude)
-                      .HasColumnType("double precision");
+                entity.Property(e => e.Longitude).HasColumnType("double precision");
+                entity.Property(e => e.Latitude).HasColumnType("double precision");
 
-                entity.Property(e => e.Latitude)
-                      .HasColumnType("double precision");
-
-                // Quan hệ
                 entity.HasOne(a => a.Employee)
                       .WithMany(e => e.AttendanceLogs)
                       .HasForeignKey(a => a.EmployeeId)
                       .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // === Location (nếu cần nhiều địa điểm) ===
+            modelBuilder.Entity<Location>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+                entity.Property(e => e.Name).HasMaxLength(200);
             });
 
             // === Report ===
@@ -113,9 +119,7 @@ namespace Infrastructure.Persistence
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).UseIdentityByDefaultColumn();
-
-                entity.Property(e=>e.CreatedAt).HasColumnType("timestamp").IsRequired();
-
+                entity.Property(e => e.CreatedAt).HasColumnType("timestamp").IsRequired();
                 entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
                 entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
                 entity.Property(e => e.ImageUrl).HasMaxLength(500);
@@ -131,7 +135,6 @@ namespace Infrastructure.Persistence
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).UseIdentityByDefaultColumn();
-
                 entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
             });
 

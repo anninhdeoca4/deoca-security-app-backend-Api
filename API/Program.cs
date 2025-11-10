@@ -20,6 +20,22 @@ builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 builder.Services.AddScoped<IPositionRepository, PositionRepository>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddHttpClient("InsecureClient", client =>
+{
+    client.BaseAddress = new Uri("http://localhost:8000/"); // HTTP, không HTTPS
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true // BỎ QUA SSL
+});
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFlutter", policy =>
+    {
+        policy.WithOrigins("*") // hoặc "*"
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 var app = builder.Build();
 
@@ -31,7 +47,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
-
+app.UseCors();
 
 app.UseHttpsRedirection();
 

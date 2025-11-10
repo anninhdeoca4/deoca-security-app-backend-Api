@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20251106012132_init")]
+    [Migration("20251110080452_init")]
     partial class init
     {
         /// <inheritdoc />
@@ -71,10 +71,10 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<double?>("Latitude")
+                    b.Property<double>("Latitude")
                         .HasColumnType("double precision");
 
-                    b.Property<double?>("Longitude")
+                    b.Property<double>("Longitude")
                         .HasColumnType("double precision");
 
                     b.Property<string>("Name")
@@ -108,12 +108,12 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("integer");
 
-                    b.Property<int?>("DepartmentId1")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Email")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -129,9 +129,6 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("integer");
 
-                    b.Property<int?>("PositionId1")
-                        .HasColumnType("integer");
-
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -144,19 +141,35 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("DepartmentId");
 
-                    b.HasIndex("DepartmentId1");
-
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("LocationId");
 
                     b.HasIndex("Phone")
                         .IsUnique();
 
                     b.HasIndex("PositionId");
 
-                    b.HasIndex("PositionId1");
-
                     b.ToTable("Employees");
+                });
+
+            modelBuilder.Entity("Infrastructure.Entities.Location", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Locations");
                 });
 
             modelBuilder.Entity("Infrastructure.Entities.Position", b =>
@@ -231,23 +244,17 @@ namespace Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Infrastructure.Entities.Department", "Department")
-                        .WithMany()
-                        .HasForeignKey("DepartmentId1");
+                    b.HasOne("Infrastructure.Entities.Location", null)
+                        .WithMany("Employees")
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.HasOne("Infrastructure.Entities.Position", null)
                         .WithMany("Employees")
                         .HasForeignKey("PositionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.HasOne("Infrastructure.Entities.Position", "Position")
-                        .WithMany()
-                        .HasForeignKey("PositionId1");
-
-                    b.Navigation("Department");
-
-                    b.Navigation("Position");
                 });
 
             modelBuilder.Entity("Infrastructure.Entities.Report", b =>
@@ -274,6 +281,11 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Infrastructure.Entities.Employee", b =>
                 {
                     b.Navigation("AttendanceLogs");
+                });
+
+            modelBuilder.Entity("Infrastructure.Entities.Location", b =>
+                {
+                    b.Navigation("Employees");
                 });
 
             modelBuilder.Entity("Infrastructure.Entities.Position", b =>

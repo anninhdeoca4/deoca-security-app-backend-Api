@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Infrastructure.Entities;
 using Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -37,11 +36,7 @@ public class PositionRepository(AppDbContext context) : IPositionRepository
         var existingPosition = await context.Positions
             .FirstOrDefaultAsync(x => x.Id == id) ?? throw new KeyNotFoundException($"Không tìm thấy Position với Id = {id}");
 
-        // CHỈ CẬP NHẬT CÁC TRƯỜNG ĐƯỢC PHÉP
         existingPosition.Name = entity.Name;
-
-        // ... thêm các field khác, KHÔNG ĐỘNG VÀO Id
-
         try
         {
             await context.SaveChangesAsync();
