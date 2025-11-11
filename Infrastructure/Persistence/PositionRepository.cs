@@ -4,51 +4,71 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence;
 
-public class PositionRepository(AppDbContext context) : IPositionRepository
+public class PositionRepository : IPositionRepository
 {
-    public async Task Create(Position entity)
+    private readonly AppDbContext _context;
+    private readonly DbSet<Position> _dbSet;
+
+    public PositionRepository(AppDbContext context)
     {
-        await context.Positions.AddAsync(entity);
-        await context.SaveChangesAsync();
+        _context = context;
+        _dbSet = context.Set<Position>();
     }
+
+    public async Task CreateAsync(Position entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        await _dbSet.AddAsync(entity);
+        await _context.SaveChangesAsync();
+    }
+
 
     public async Task DeleteByIdAsync(int id)
     {
-        var position = await context.Positions.FirstOrDefaultAsync(x => x.Id == id);
-        if (position == null) return;
-        context.Positions.Remove(position);
-        await context.SaveChangesAsync();
+        var position = await _dbSet.FindAsync(id);
+        if (position is null) return;
+
+        _dbSet.Remove(position);
+        await _context.SaveChangesAsync();
     }
 
     public async Task<Position?> GetByIdAsync(int id)
     {
-        return await context.Positions.FindAsync(id);
+        return await _dbSet.FindAsync(id);
     }
 
     public async Task<IEnumerable<Position>> GetsAsync()
     {
-        return await context.Positions.ToListAsync();
+        return await _dbSet.AsNoTracking().ToListAsync();
     }
-    public async Task UpdateAsync(int? id, Position entity)
+
+    public async Task UpdateAsync(int id, Position entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        var existingPosition = await context.Positions
-            .FirstOrDefaultAsync(x => x.Id == id) ?? throw new KeyNotFoundException($"Không tìm thấy Position với Id = {id}");
+        var existing = await _dbSet.FirstOrDefaultAsync(x => x.Id == id);
+        if (existing is null)
+            throw new KeyNotFoundException($"Không tìm thấy Position với Id = {id}");
 
-        existingPosition.Name = entity.Name;
+        existing.Name = entity.Name;
+
         try
         {
-            await context.SaveChangesAsync();
+            await _context.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            throw new InvalidOperationException("Dữ liệu đã bị thay đổi.", ex);
+            throw new InvalidOperationException("Dữ liệu đã bị thay đổi trước khi lưu.", ex);
         }
         catch (DbUpdateException ex)
         {
-            throw new InvalidOperationException("Lỗi cập nhật CSDL.", ex);
+            throw new InvalidOperationException("Lỗi khi cập nhật dữ liệu trong CSDL.", ex);
         }
     }
 
+    public Task UpdateAsync(int? id, Position entity)
+    {
+        throw new NotImplementedException();
+    }
 }

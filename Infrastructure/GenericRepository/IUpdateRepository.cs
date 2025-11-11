@@ -8,5 +8,5 @@ public interface IUpdateRepository<in T> where T : class
     /// <param name="id">Id của entity cần cập nhật</param>
     /// <param name="entity">Dữ liệu mới</param>
     /// <returns>true nếu cập nhật thành công</returns>
-    Task UpdateAsync(int? id, T entity);
+    Task UpdateAsync(int id, T entity);
 }

@@ -7,6 +7,6 @@
         /// </summary>
         /// <param name="entity">Dữ liệu của entity cần tạo mới</param>
         /// <returns></returns>
-        Task Create(T entity);
+        Task CreateAsync(T entity);
     }
 }
