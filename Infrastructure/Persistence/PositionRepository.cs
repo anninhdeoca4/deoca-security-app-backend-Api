@@ -47,12 +47,8 @@ public class PositionRepository : IPositionRepository
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        var existing = await _dbSet.FirstOrDefaultAsync(x => x.Id == id);
-        if (existing is null)
-            throw new KeyNotFoundException($"Không tìm thấy Position với Id = {id}");
-
+        var existing = await _dbSet.FirstOrDefaultAsync(x => x.Id == id) ?? throw new KeyNotFoundException($"Không tìm thấy Position với Id = {id}");
         existing.Name = entity.Name;
-
         try
         {
             await _context.SaveChangesAsync();
@@ -65,10 +61,5 @@ public class PositionRepository : IPositionRepository
         {
             throw new InvalidOperationException("Lỗi khi cập nhật dữ liệu trong CSDL.", ex);
         }
-    }
-
-    public Task UpdateAsync(int? id, Position entity)
-    {
-        throw new NotImplementedException();
     }
 }

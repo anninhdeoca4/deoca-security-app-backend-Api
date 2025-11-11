@@ -57,6 +57,10 @@ public class EmployeeRepository : IEmployeeRepository
         existing.Name = entity.Name;
         existing.PositionId = entity.PositionId;
         existing.DepartmentId = entity.DepartmentId;
+        existing.AvatarUrl = entity.AvatarUrl;
+        existing.Phone = entity.Phone;
+        existing.LocationId = entity.LocationId;
+        existing.Email = entity.Email;
         // Add more fields if needed
         try
         {

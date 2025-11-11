@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore.Query.Internal;
 [Route("api/[controller]")]
 
 public class CheckInController(IHttpClientFactory httpClientFactory) : ControllerBase
@@ -35,9 +36,9 @@ public class CheckInController(IHttpClientFactory httpClientFactory) : Controlle
         }
 
         var jsonResponse = await response.Content.ReadAsStringAsync();
-        var longlat = "long: "+longitude + ", Lat: " + latitude;
+        var longlat = "long: " + longitude + ", Lat: " + latitude;
+        
         Console.WriteLine($"AI Response: {jsonResponse}, {longlat}");
-
 
         if (!response.IsSuccessStatusCode)
         {

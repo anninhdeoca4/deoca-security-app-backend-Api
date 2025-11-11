@@ -24,6 +24,15 @@ namespace Infrastructure.Persistence
             await _context.SaveChangesAsync();
         }
 
+        public async Task DeleteByIdAsync(int id)
+        {
+            var department = await _dbSet.FindAsync(id);
+            if (department is null) return;
+
+            _dbSet.Remove(department);
+            await _context.SaveChangesAsync();
+        }
+
         public async Task<Department?> GetByPropertyAsync(Expression<Func<Department, bool>> predicate)
         {
             return await _dbSet.AsNoTracking().FirstOrDefaultAsync(predicate);
@@ -43,13 +52,12 @@ namespace Infrastructure.Persistence
         {
             ArgumentNullException.ThrowIfNull(entity);
 
-            var existing = await _dbSet.FirstOrDefaultAsync(d => d.Id == id);
-            if (existing is null)
-                throw new KeyNotFoundException($"Không tìm thấy Department với Id = {id}");
-
+            var existing = await _dbSet.FirstOrDefaultAsync(d => d.Id == id) ?? throw new KeyNotFoundException($"Không tìm thấy Department với Id = {id}");
             // Cập nhật các trường cần thiết
             existing.Name = entity.Name;
             existing.Description = entity.Description;
+            existing.Latitude = entity.Latitude;
+            existing.Longitude = entity.Longitude;
             // Thêm các trường khác nếu cần
 
             try
