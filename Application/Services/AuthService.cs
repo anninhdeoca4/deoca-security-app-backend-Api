@@ -16,7 +16,7 @@ public class AuthService(IConfiguration configuration, IEmployeeRepository emplo
     {
         // Implementation to generate JWT token for the employee
         var employee = await employeeRepository.GetByPropertyAsync(e => e.Code == code) ?? throw new Exception("Employee not found");
-        var position = await positionRepository.GetByIdAsync(employee.PositionId);
+        var position = await positionRepository.GetByPropertyAsync(p => p.Id == employee.PositionId);
         var token = GenerateJwtToken(employee, position?.Name);
         return new LoginRespone { Code = code, Token = token, Username = employee.Name };
     }

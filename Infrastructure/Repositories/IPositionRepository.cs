@@ -5,7 +5,7 @@ using Infrastructure.GenericRepository.Read;
 
 namespace Infrastructure.Repositories;
 
-public interface IPositionRepository : IGetByIdAsync<Position>,IGetsAsync<Position>, ICreateRepository<Position>, IUpdateRepository<Position>, IDeleteRepository
+public interface IPositionRepository : IReadRepository<Position>,IGetsAsync<Position>, ICreateRepository<Position>, IUpdateRepository<Position>, IDeleteRepository
 {
 
 }

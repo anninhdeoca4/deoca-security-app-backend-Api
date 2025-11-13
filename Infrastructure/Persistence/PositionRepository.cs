@@ -1,6 +1,7 @@
 using Infrastructure.Entities;
 using Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace Infrastructure.Persistence;
 
@@ -38,9 +39,20 @@ public class PositionRepository : IPositionRepository
         return await _dbSet.FindAsync(id);
     }
 
+    public async Task<Position?> GetByPropertyAsync(Expression<Func<Position, bool>> predicate)
+    {
+        return await _dbSet.AsNoTracking().FirstOrDefaultAsync(predicate);
+
+    }
+
     public async Task<IEnumerable<Position>> GetsAsync()
     {
         return await _dbSet.AsNoTracking().ToListAsync();
+    }
+
+    public Task<IEnumerable<Position>> GetsByPropertyAsync(Expression<Func<Position, bool>> predicate)
+    {
+        throw new NotImplementedException();
     }
 
     public async Task UpdateAsync(int id, Position entity)
