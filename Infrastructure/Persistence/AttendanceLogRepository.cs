@@ -54,5 +54,13 @@ namespace Infrastructure.Persistence
             _context.AttendanceLogs.Remove(existing);
             await _context.SaveChangesAsync();
         }
+
+        public async Task<AttendanceLog> GetTodayLogAsync(int employeeId, DateTime date)
+        {
+            return await _context.AttendanceLogs
+                .FirstOrDefaultAsync(x =>
+                    x.EmployeeId == employeeId &&
+                    x.CheckInTime.Date == date);
+        }
     }
 }

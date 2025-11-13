@@ -16,13 +16,13 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Position> Positions => Set<Position>();
         public virtual DbSet<Location> Locations => Set<Location>();
 
-      //   protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-      //   {
-      //       if (!optionsBuilder.IsConfigured)
-      //       {
-      //           optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
-      //       }
-      //   }
+        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        //{
+        //    if (!optionsBuilder.IsConfigured)
+        //    {
+        //        optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
+        //    }
+        //}
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -97,8 +97,10 @@ namespace Infrastructure.Persistence
                 entity.Property(e => e.CheckOutTime).HasColumnType("timestamp");
                 entity.Property(e => e.Note).HasMaxLength(500);
 
-                entity.Property(e => e.Longitude).HasColumnType("double precision");
-                entity.Property(e => e.Latitude).HasColumnType("double precision");
+                entity.Property(e => e.CheckInLongitude).HasColumnType("double precision");
+                entity.Property(e => e.CheckInLatitude).HasColumnType("double precision");
+                entity.Property(e => e.CheckOutLongitude).HasColumnType("double precision");
+                entity.Property(e => e.CheckOutLatitude).HasColumnType("double precision");
 
                 entity.HasOne(a => a.Employee)
                       .WithMany(e => e.AttendanceLogs)
