@@ -89,11 +89,11 @@ public class CheckInController : ControllerBase
         else if (todayLog.CheckInTime != null && todayLog.CheckOutTime == null)
         {
             // Đã check-in, chưa check-out → Kiểm tra đủ 3 tiếng chưa
-            var hoursSinceCheckIn = (DateTime.Now - todayLog.CheckInTime).TotalMinutes;
+            var hoursSinceCheckIn = (DateTime.Now - todayLog.CheckInTime).Minutes;
 
             #region Thời gian có thể check-out
             // mẫu thôi 1' là có thể check-out
-            if (hoursSinceCheckIn < 1)
+            if (hoursSinceCheckIn < 2)
             {
                 return BaseResponse<string>
                     .BadRequest($"Chưa đủ 3 tiếng làm việc. Đã làm: {hoursSinceCheckIn:F1} giờ")
@@ -104,6 +104,13 @@ public class CheckInController : ControllerBase
             todayLog.CheckOutTime = DateTime.Now;
             todayLog.CheckOutLongitude = longitude;
             todayLog.CheckOutLatitude = latitude;
+
+            // 🕒 Tính số giờ làm việc
+            var workingHours = (todayLog.CheckOutTime.Value - todayLog.CheckInTime).TotalHours;
+            todayLog.WorkingHours = Math.Round(workingHours, 2);
+
+            // ✅ Đánh dấu đủ ngày công nếu >= 8 tiếng
+            todayLog.IsFullManDay = todayLog.WorkingHours >= 8.0;
 
             await _attendanceLogRepository.UpdateAsync(todayLog.Id, todayLog);
 

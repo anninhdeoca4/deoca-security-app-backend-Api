@@ -53,11 +53,7 @@ namespace API.Controllers
 
             try
             {
-                var updatedPosition = new Position
-                {
-                    Id = request.Id,
-                    Name = request.Name
-                };
+                var updatedPosition = new Position { Id = request.Id, Name = request.Name };
 
                 await _positionRepository.UpdateAsync(request.Id, updatedPosition);
 

@@ -24,6 +24,7 @@ builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 builder.Services.AddScoped<IAttendanceLogRepository, AttendanceLogRepository>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAttendanceLogService, AttendanceLogService>();
 builder.Services.AddHttpClient("InsecureClient", client =>
 {
     client.BaseAddress = new Uri("http://localhost:8000/"); // HTTP, không HTTPS

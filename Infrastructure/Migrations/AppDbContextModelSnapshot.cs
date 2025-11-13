@@ -51,9 +51,15 @@ namespace Infrastructure.Migrations
                     b.Property<int>("EmployeeId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsFullManDay")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<double?>("WorkingHours")
+                        .HasColumnType("double precision");
 
                     b.HasKey("Id");
 
