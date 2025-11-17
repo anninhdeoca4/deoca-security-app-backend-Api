@@ -22,7 +22,7 @@ namespace API.Controllers
         [HttpGet("get-all")]
         public async Task<IActionResult> GetAllDepartments()
         {
-            var departments = await _departmentRepository.GetsAsync();
+            IEnumerable<Department> departments = await _departmentRepository.GetsAsync();
             return BaseResponse<IEnumerable<Department>>.SuccessReturn(departments.OrderBy(d=>d.Id)).ToActionResult();
         }
 
@@ -33,7 +33,7 @@ namespace API.Controllers
             if (id <= 0)
                 return BaseResponse<string>.BadRequest("Id không hợp lệ").ToActionResult();
 
-            var department = await _departmentRepository.GetByPropertyAsync(d => d.Id == id);
+            Department? department = await _departmentRepository.GetByPropertyAsync(d => d.Id == id);
             if (department == null)
                 return BaseResponse<string>.NotFound("Không tìm thấy Department").ToActionResult();
 
