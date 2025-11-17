@@ -9,19 +9,14 @@ namespace API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class PositionController : ControllerBase
+    public class PositionController(IPositionRepository positionRepository) : ControllerBase
     {
-        private readonly IPositionRepository _positionRepository;
-
-        public PositionController(IPositionRepository positionRepository)
-        {
-            _positionRepository = positionRepository;
-        }
+        private readonly IPositionRepository _positionRepository = positionRepository;
 
         [HttpGet("get-all")]
         public async Task<IActionResult> GetAllPositions()
         {
-            var positions = await _positionRepository.GetsAsync();
+            IEnumerable<Position> positions = await _positionRepository.GetsAsync();
             return BaseResponse<IEnumerable<Position>>.SuccessReturn(positions).ToActionResult();
         }
 
@@ -33,7 +28,7 @@ namespace API.Controllers
                 return BaseResponse<string>.BadRequest("Tên chức vụ không được để trống").ToActionResult();
             }
 
-            var newPosition = new Position
+            Position newPosition = new()
             {
                 Name = request.Name // Không set Id, EF sẽ auto generate
             };
@@ -53,7 +48,7 @@ namespace API.Controllers
 
             try
             {
-                var updatedPosition = new Position { Id = request.Id, Name = request.Name };
+                Position updatedPosition = new() { Id = request.Id, Name = request.Name };
 
                 await _positionRepository.UpdateAsync(request.Id, updatedPosition);
 

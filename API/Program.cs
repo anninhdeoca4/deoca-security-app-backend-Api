@@ -25,6 +25,7 @@ builder.Services.AddScoped<IAttendanceLogRepository, AttendanceLogRepository>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAttendanceLogService, AttendanceLogService>();
+
 builder.Services.AddHttpClient("InsecureClient", client =>
 {
     client.BaseAddress = new Uri("http://localhost:8000/"); // HTTP, không HTTPS
@@ -34,9 +35,9 @@ builder.Services.AddHttpClient("InsecureClient", client =>
 });
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowFlutter", policy =>
+    options.AddPolicy("AllowAll", policy =>
     {
-        policy.WithOrigins("*") // hoặc "*"
+        policy.SetIsOriginAllowed(_ => true)   // WARNING: only for local dev!
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
@@ -44,15 +45,13 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-
-
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
-app.UseCors();
+app.UseCors("AllowAll");
 
 app.UseHttpsRedirection();
 

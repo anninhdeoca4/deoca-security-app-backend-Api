@@ -1,78 +1,76 @@
-﻿using API.Extentions;
+﻿using System.Net.Http.Headers;
+using System.Text.Json;
+using API.Extentions;
 using Application;
 using Application.DTO;
 using Infrastructure.Entities;
 using Infrastructure.Repositories;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Headers;
-using System.Text.Json;
 
 [Route("api/[controller]")]
 [ApiController]
-public class CheckInController : ControllerBase
+public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRepository employeeRepository, IAttendanceLogRepository attendanceLogRepository) : ControllerBase
 {
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IEmployeeRepository _employeeRepository;
-    private readonly IAttendanceLogRepository _attendanceLogRepository;
-    public CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRepository employeeRepository, IAttendanceLogRepository attendanceLogRepository)
-    {
-        _httpClientFactory = httpClientFactory;
-        _employeeRepository = employeeRepository;
-        _attendanceLogRepository = attendanceLogRepository;
-    }
+    private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
+    private readonly IEmployeeRepository _employeeRepository = employeeRepository;
+    private readonly IAttendanceLogRepository _attendanceLogRepository = attendanceLogRepository;
 
     [HttpPost("checkin")]
     public async Task<IActionResult> CheckIn([FromForm] IFormFile photo, [FromForm] string code, [FromForm] double latitude, [FromForm] double longitude)
     {
         // === 1. Validate ảnh ===
         if (photo == null || photo.Length == 0)
+        {
             return BaseResponse<string>.BadRequest("Ảnh không hợp lệ").ToActionResult();
+        }
 
-        var client = _httpClientFactory.CreateClient("InsecureClient");
-        var formData = new MultipartFormDataContent();
-        var imageContent = new StreamContent(photo.OpenReadStream());
+        HttpClient client = _httpClientFactory.CreateClient("InsecureClient");
+        MultipartFormDataContent formData = [];
+        StreamContent imageContent = new(photo.OpenReadStream());
         imageContent.Headers.ContentType = new MediaTypeHeaderValue(photo.ContentType);
         formData.Add(imageContent, "file", photo.FileName);
         formData.Add(new StringContent(code), "code");
 
         // === 2. Kiểm tra nhân viên ===
-        var employee = await _employeeRepository.GetByPropertyAsync(e => e.Code == code);
+        Employee? employee = await _employeeRepository.GetByPropertyAsync(e => e.Code == code);
         if (employee == null)
+        {
             return BaseResponse<string>.BadRequest("Nhân viên không tồn tại").ToActionResult();
+        }
 
         // === 3. Gọi AI nhận diện khuôn mặt ===
         HttpResponseMessage response;
         try
         {
             response = await client.PostAsync("recognize", formData);
-            response.EnsureSuccessStatusCode();
+            _ = response.EnsureSuccessStatusCode();
         }
         catch (Exception ex)
         {
             return StatusCode(500, new { error = "Không kết nối được AI", details = ex.Message });
         }
 
-        var jsonResponse = await response.Content.ReadAsStringAsync();
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var faceRecognitionResponse = JsonSerializer.Deserialize<FaceRecognitionResponse>(jsonResponse, options);
+        string jsonResponse = await response.Content.ReadAsStringAsync();
+        JsonSerializerOptions options = new() { PropertyNameCaseInsensitive = true };
+        FaceRecognitionResponse? faceRecognitionResponse = JsonSerializer.Deserialize<FaceRecognitionResponse>(jsonResponse, options);
 
         if (faceRecognitionResponse == null ||
             faceRecognitionResponse.Code != employee.Code ||
             !faceRecognitionResponse.Recognized)
         {
-            return BaseResponse<string>.BadRequest("Khuôn mặt không khớp").ToActionResult();
+            return BaseResponse<string>.BadRequest("Khuôn mặt không khớp" + ", " + "Confidence: " + faceRecognitionResponse.Recognized).ToActionResult();
         }
 
-        var today = DateTime.Today;
+        DateTime today = DateTime.Today;
 
         // === 4. Lấy bản ghi chấm công hôm nay ===
-        var todayLog = await _attendanceLogRepository.GetTodayLogAsync(employee.Id, today);
+        AttendanceLog todayLog = await _attendanceLogRepository.GetTodayLogAsync(employee.Id, today);
 
         // === 5. XỬ LÝ LOGIC CHECK-IN / CHECK-OUT ===
         if (todayLog == null)
         {
             // Chưa check-in → Tạo mới
-            var newLog = new AttendanceLog
+            AttendanceLog newLog = new()
             {
                 EmployeeId = employee.Id,
                 CheckInTime = DateTime.Now,
@@ -82,14 +80,24 @@ public class CheckInController : ControllerBase
 
             await _attendanceLogRepository.CreateAsync(newLog);
 
-            return BaseResponse<string>
-                .SuccessReturn($"Check-in thành công lúc {newLog.CheckInTime:HH:mm}")
+
+            CheckInResponseDto checkInResponse = new()
+            {
+                Fullname = employee.Name,
+                Confidence = faceRecognitionResponse.Confidence,
+                Latitude = latitude,
+                Longitude = longitude,
+                Time = $"{newLog.CheckInTime:HH: mm}"
+            };
+
+            return BaseResponse<CheckInResponseDto>
+                .SuccessReturn(checkInResponse, $"Check-in thành công lúc {newLog.CheckInTime:HH:mm}")
                 .ToActionResult();
         }
         else if (todayLog.CheckInTime != null && todayLog.CheckOutTime == null)
         {
             // Đã check-in, chưa check-out → Kiểm tra đủ 3 tiếng chưa
-            var hoursSinceCheckIn = (DateTime.Now - todayLog.CheckInTime).Minutes;
+            int hoursSinceCheckIn = (DateTime.Now - todayLog.CheckInTime).Minutes;
 
             #region Thời gian có thể check-out
             // mẫu thôi 1' là có thể check-out
@@ -106,7 +114,7 @@ public class CheckInController : ControllerBase
             todayLog.CheckOutLatitude = latitude;
 
             // 🕒 Tính số giờ làm việc
-            var workingHours = (todayLog.CheckOutTime.Value - todayLog.CheckInTime).TotalHours;
+            double workingHours = (todayLog.CheckOutTime.Value - todayLog.CheckInTime).TotalHours;
             todayLog.WorkingHours = Math.Round(workingHours, 2);
 
             // ✅ Đánh dấu đủ ngày công nếu >= 8 tiếng
@@ -114,8 +122,17 @@ public class CheckInController : ControllerBase
 
             await _attendanceLogRepository.UpdateAsync(todayLog.Id, todayLog);
 
-            return BaseResponse<string>
-                .SuccessReturn($"Check-out thành công lúc {todayLog.CheckOutTime:HH:mm}")
+            CheckInResponseDto checkOutResponse = new()
+            {
+                Fullname = employee.Name,
+                Confidence = faceRecognitionResponse.Confidence,
+                Longitude = longitude,
+                Latitude = latitude,
+                Time = $"{todayLog.CheckOutTime:HH: mm}"
+            };
+
+            return BaseResponse<CheckInResponseDto>
+                .SuccessReturn(checkOutResponse, $"Check-out thành công lúc {todayLog.CheckOutTime:HH:mm}")
                 .ToActionResult();
         }
         else

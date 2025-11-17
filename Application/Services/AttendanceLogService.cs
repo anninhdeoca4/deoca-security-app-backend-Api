@@ -62,6 +62,8 @@ namespace Application.Services
                         Position = positions.GetValueOrDefault(emp.PositionId, "N/A"),
                         Department = departments.GetValueOrDefault(emp.DepartmentId, "N/A"),
                         Location = locations.GetValueOrDefault(emp.LocationId, "N/A"),
+                        Year = year,
+                        Month = month,
                         TotalHours = Math.Round(totalHours, 1),
                         Workdays = fullManDays,
                         AbsentDays = totalDaysInMonth - presentDays,

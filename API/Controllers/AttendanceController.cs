@@ -2,7 +2,6 @@ using API.Extentions;
 using Application;
 using Application.DTO;
 using Application.Interfaces.Service;
-using Application.Services;
 using Microsoft.AspNetCore.Mvc;
 
 [Route("api/[controller]/monthly")]
@@ -16,7 +15,7 @@ public class AttendanceController(IAttendanceLogService attendanceLogService) : 
             return BadRequest("Month must be between 1 and 12");
         try
         {
-            var data = await attendanceLogService.GetAttendanceLogs(month, year);
+            IEnumerable<AttendanceLogDashboardDto> data = await attendanceLogService.GetAttendanceLogs(month, year);
             return BaseResponse<IEnumerable<AttendanceLogDashboardDto>>.SuccessReturn(data).ToActionResult();
         }
         catch (Exception ex)
@@ -27,7 +26,7 @@ public class AttendanceController(IAttendanceLogService attendanceLogService) : 
     [HttpGet("{year:int}/{month:int}/detail/{msnv}")]
     public async Task<IActionResult> GetEmployeeDetail(int year, int month, string msnv)
     {
-        var detail = await attendanceLogService.GetEmployeeMonthlyDetailAsync(msnv, year, month);
-        return BaseResponse<AttendanceLogDetailDto>.SuccessReturn(detail).ToActionResult();
+        AttendanceLogDetailDto? detail = await attendanceLogService.GetEmployeeMonthlyDetailAsync(msnv, year, month);
+        return BaseResponse<AttendanceLogDetailDto>.SuccessReturn(detail ?? new()).ToActionResult();
     }
 }

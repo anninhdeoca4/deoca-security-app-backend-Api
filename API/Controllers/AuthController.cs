@@ -13,10 +13,10 @@ namespace API.Controllers
         [HttpPost("token")]
         public async Task<IActionResult> GenerateToken(LoginRequest request)
         {
-            var code = request.Code;
+            string code = request.Code;
             try
             {
-                var token = await authService.GenerateToken(code);
+                LoginRespone token = await authService.GenerateToken(code);
                 return BaseResponse<LoginRespone>.SuccessReturn(token).ToActionResult();
             }
             catch (UnauthorizedAccessException)
