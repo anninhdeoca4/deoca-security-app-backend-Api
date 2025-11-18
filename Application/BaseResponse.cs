@@ -49,7 +49,7 @@ public class BaseResponse<T>
     {
         return new BaseResponse<T>
         {
-            Id =Guid.NewGuid(),
+            Id = Guid.NewGuid(),
             StatusCode = 401,
             Message = "Không có quyền truy cập, chưa đăng nhập hoặc phiên làm việc hết hạn",
             Success = false,
@@ -68,7 +68,7 @@ public class BaseResponse<T>
             Timestamp = DateTimeOffset.UtcNow + TimeSpan.FromHours(7)
         };
     }
-    public static BaseResponse<T> CustomResponse(int statusCodes,string message, bool success, List<string> errors) 
+    public static BaseResponse<T> CustomResponse(int statusCodes, string message, bool success, List<string> errors)
     {
         return new BaseResponse<T>
         {

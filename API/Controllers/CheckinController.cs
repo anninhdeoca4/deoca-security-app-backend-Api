@@ -15,15 +15,33 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
     private readonly IEmployeeRepository _employeeRepository = employeeRepository;
     private readonly IAttendanceLogRepository _attendanceLogRepository = attendanceLogRepository;
 
+    // Cấu hình ca làm việc
+    private const double MIN_WORKING_HOURS = 11.75;  // ~11h45' (12h - 15' buffer)
+    private const double MAX_WORKING_HOURS = 13.0;   // 13h (12h + 1h buffer)
+
     [HttpPost("checkin")]
     public async Task<IActionResult> CheckIn([FromForm] IFormFile photo, [FromForm] string code, [FromForm] double latitude, [FromForm] double longitude)
     {
-        // === 1. Validate ảnh ===
+        // === 1. Validate tọa độ ===
+        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
+        {
+            return BaseResponse<string>.BadRequest("Tọa độ không hợp lệ").ToActionResult();
+        }
+
+        // === 2. Validate ảnh ===
         if (photo == null || photo.Length == 0)
         {
             return BaseResponse<string>.BadRequest("Ảnh không hợp lệ").ToActionResult();
         }
 
+        // === 3. Kiểm tra nhân viên ===
+        Employee? employee = await _employeeRepository.GetByPropertyAsync(e => e.Code == code);
+        if (employee == null)
+        {
+            return BaseResponse<string>.BadRequest("Nhân viên không tồn tại").ToActionResult();
+        }
+
+        // === 4. Gọi AI nhận diện khuôn mặt ===
         HttpClient client = _httpClientFactory.CreateClient("InsecureClient");
         MultipartFormDataContent formData = [];
         StreamContent imageContent = new(photo.OpenReadStream());
@@ -31,14 +49,6 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
         formData.Add(imageContent, "file", photo.FileName);
         formData.Add(new StringContent(code), "code");
 
-        // === 2. Kiểm tra nhân viên ===
-        Employee? employee = await _employeeRepository.GetByPropertyAsync(e => e.Code == code);
-        if (employee == null)
-        {
-            return BaseResponse<string>.BadRequest("Nhân viên không tồn tại").ToActionResult();
-        }
-
-        // === 3. Gọi AI nhận diện khuôn mặt ===
         HttpResponseMessage response;
         try
         {
@@ -47,7 +57,8 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { error = "Không kết nối được AI", details = ex.Message });
+            // TODO: Log error với ILogger thay vì expose exception
+            return BaseResponse<string>.BadRequest("Không kết nối được tới server kiểm duyệt khuôn mặt. Vui lòng thử lại.").ToActionResult();
         }
 
         string jsonResponse = await response.Content.ReadAsStringAsync();
@@ -58,18 +69,16 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             faceRecognitionResponse.Code != employee.Code ||
             !faceRecognitionResponse.Recognized)
         {
-            return BaseResponse<string>.BadRequest("Khuôn mặt không khớp" + ", " + "Confidence: " + faceRecognitionResponse.Recognized).ToActionResult();
+            return BaseResponse<string>.BadRequest($"Khuôn mặt không khớp. Confidence: {faceRecognitionResponse?.Confidence ?? 0:F1}%").ToActionResult();
         }
 
-        DateTime today = DateTime.Today;
+        // === 5. Lấy bản ghi chưa hoàn tất gần nhất ===
+        AttendanceLog? incompleteLog = await _attendanceLogRepository.GetLatestIncompleteLogAsync(employee.Id);
 
-        // === 4. Lấy bản ghi chấm công hôm nay ===
-        AttendanceLog todayLog = await _attendanceLogRepository.GetTodayLogAsync(employee.Id, today);
-
-        // === 5. XỬ LÝ LOGIC CHECK-IN / CHECK-OUT ===
-        if (todayLog == null)
+        // === 6. XỬ LÝ LOGIC CHECK-IN / CHECK-OUT ===
+        if (incompleteLog == null)
         {
-            // Chưa check-in → Tạo mới
+            // === TRƯỜNG HỢP 1: Tạo check-in mới ===
             AttendanceLog newLog = new()
             {
                 EmployeeId = employee.Id,
@@ -80,47 +89,58 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
 
             await _attendanceLogRepository.CreateAsync(newLog);
 
-
             CheckInResponseDto checkInResponse = new()
             {
                 Fullname = employee.Name,
                 Confidence = faceRecognitionResponse.Confidence,
                 Latitude = latitude,
                 Longitude = longitude,
-                Time = $"{newLog.CheckInTime:HH: mm}"
+                Time = $"{newLog.CheckInTime:HH:mm}"
             };
 
             return BaseResponse<CheckInResponseDto>
                 .SuccessReturn(checkInResponse, $"Check-in thành công lúc {newLog.CheckInTime:HH:mm}")
                 .ToActionResult();
         }
-        else if (todayLog.CheckInTime != null && todayLog.CheckOutTime == null)
+        else
         {
-            // Đã check-in, chưa check-out → Kiểm tra đủ 3 tiếng chưa
-            int hoursSinceCheckIn = (DateTime.Now - todayLog.CheckInTime).Minutes;
+            // === TRƯỜNG HỢP 2: Có bản ghi chưa hoàn tất → Xử lý check-out ===
 
-            #region Thời gian có thể check-out
-            // mẫu thôi 1' là có thể check-out
-            if (hoursSinceCheckIn < 2)
+            double hoursSinceCheckIn = (DateTime.Now - incompleteLog.CheckInTime).TotalHours;
+
+            #region Validation thời gian checkout
+            // Kiểm tra tối thiểu (cho phép checkout sớm 15 phút)
+            if (hoursSinceCheckIn < MIN_WORKING_HOURS)
             {
                 return BaseResponse<string>
-                    .BadRequest($"Chưa đủ 3 tiếng làm việc. Đã làm: {hoursSinceCheckIn:F1} giờ")
+                    .BadRequest($"Chưa đủ {MIN_WORKING_HOURS} tiếng làm việc. Đã làm: {hoursSinceCheckIn:F1} giờ")
+                    .ToActionResult();
+            }
+
+            // Kiểm tra tối đa (ngăn quên checkout)
+            if (hoursSinceCheckIn > MAX_WORKING_HOURS)
+            {
+                return BaseResponse<string>
+                    .BadRequest($"Ca làm việc không được vượt quá {MAX_WORKING_HOURS} tiếng. " +
+                               $"Bạn đã check-in từ {incompleteLog.CheckInTime:dd/MM/yyyy HH:mm} ({hoursSinceCheckIn:F1} giờ trước). " +
+                               $"Vui lòng liên hệ quản lý để xử lý.")
                     .ToActionResult();
             }
             #endregion
-            // Đủ 3 tiếng → Cho check-out
-            todayLog.CheckOutTime = DateTime.Now;
-            todayLog.CheckOutLongitude = longitude;
-            todayLog.CheckOutLatitude = latitude;
 
-            // 🕒 Tính số giờ làm việc
-            double workingHours = (todayLog.CheckOutTime.Value - todayLog.CheckInTime).TotalHours;
-            todayLog.WorkingHours = Math.Round(workingHours, 2);
+            // Thực hiện check-out
+            incompleteLog.CheckOutTime = DateTime.Now;
+            incompleteLog.CheckOutLongitude = longitude;
+            incompleteLog.CheckOutLatitude = latitude;
 
-            // ✅ Đánh dấu đủ ngày công nếu >= 8 tiếng
-            todayLog.IsFullManDay = todayLog.WorkingHours >= 8.0;
+            // Tính số giờ làm việc
+            double workingHours = (incompleteLog.CheckOutTime.Value - incompleteLog.CheckInTime).TotalHours;
+            incompleteLog.WorkingHours = Math.Round(workingHours, 2);
 
-            await _attendanceLogRepository.UpdateAsync(todayLog.Id, todayLog);
+            // Đánh dấu đủ ngày công nếu >= 8 tiếng
+            incompleteLog.IsFullManDay = incompleteLog.WorkingHours >= 8.0;
+
+            await _attendanceLogRepository.UpdateAsync(incompleteLog.Id, incompleteLog);
 
             CheckInResponseDto checkOutResponse = new()
             {
@@ -128,18 +148,11 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
                 Confidence = faceRecognitionResponse.Confidence,
                 Longitude = longitude,
                 Latitude = latitude,
-                Time = $"{todayLog.CheckOutTime:HH: mm}"
+                Time = $"{incompleteLog.CheckOutTime:HH:mm}"
             };
 
             return BaseResponse<CheckInResponseDto>
-                .SuccessReturn(checkOutResponse, $"Check-out thành công lúc {todayLog.CheckOutTime:HH:mm}")
-                .ToActionResult();
-        }
-        else
-        {
-            // Đã check-out rồi
-            return BaseResponse<string>
-                .BadRequest("Bạn đã hoàn tất chấm công hôm nay")
+                .SuccessReturn(checkOutResponse, $"Check-out thành công lúc {incompleteLog.CheckOutTime:HH:mm}. Tổng: {incompleteLog.WorkingHours} giờ")
                 .ToActionResult();
         }
     }

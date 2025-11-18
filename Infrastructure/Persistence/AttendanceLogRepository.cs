@@ -13,7 +13,13 @@ namespace Infrastructure.Repositories
         {
             _context = context;
         }
-
+        public async Task<AttendanceLog?> GetLatestIncompleteLogAsync(int employeeId)
+        {
+            return await _context.AttendanceLogs
+                .Where(x => x.EmployeeId == employeeId && x.CheckOutTime == null)
+                .OrderByDescending(x => x.CheckInTime)
+                .FirstOrDefaultAsync();
+        }
         public async Task<IEnumerable<AttendanceLog>> GetsAsync()
         {
             return await _context.AttendanceLogs

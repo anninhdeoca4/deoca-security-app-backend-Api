@@ -3,11 +3,25 @@ using Application.Services;
 using Infrastructure.Persistence;
 using Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Minio;
 using Scalar.AspNetCore;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+# region Minio
 // Add services to the container.
+
+builder.Services.AddSingleton<IMinioClient>(sp =>
+{
+    var client = new MinioClient()
+        .WithEndpoint("localhost", 9000)  // Hoặc IP/domain của bạn
+        .WithCredentials("admin", "Abcd1234")  // ← KIỂM TRA LẠI 2 GIÁ NÀY!
+        .WithSSL(false)  // Đổi thành true nếu dùng HTTPS
+        .Build();
+    return client;
+});
+
+#endregion
 
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -25,6 +39,7 @@ builder.Services.AddScoped<IAttendanceLogRepository, AttendanceLogRepository>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAttendanceLogService, AttendanceLogService>();
+builder.Services.AddScoped<IUploadImageService, UploadImageService>();
 
 builder.Services.AddHttpClient("InsecureClient", client =>
 {

@@ -58,6 +58,12 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("Off_site_Evidence_Image_Url")
+                        .HasColumnType("text");
+
+                    b.Property<string>("On_site_Evidence_Image_Url")
+                        .HasColumnType("text");
+
                     b.Property<double?>("WorkingHours")
                         .HasColumnType("double precision");
 

@@ -16,13 +16,13 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Position> Positions => Set<Position>();
         public virtual DbSet<Location> Locations => Set<Location>();
 
-        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        //{
-        //    if (!optionsBuilder.IsConfigured)
-        //    {
-        //        optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
-        //    }
-        //}
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            if (!optionsBuilder.IsConfigured)
+            {
+                optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
+            }
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
