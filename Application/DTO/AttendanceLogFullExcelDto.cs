@@ -15,6 +15,8 @@
         // 31 ngày (index 0 = ngày 1, index 30 = ngày 31)
         public string[] DailyStatus { get; set; } = new string[31];
 
+        public double TongThoiGian { get; set; }
+
         // Tổng công (tính tự động)
         public double TongCong => CalculateTongCong();
 

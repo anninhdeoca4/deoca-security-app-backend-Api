@@ -50,6 +50,7 @@ namespace Application.Services
                     ChucVu = posDict.GetValueOrDefault(emp.PositionId, "N/A"),
                     PhongBan = deptDict.GetValueOrDefault(emp.DepartmentId, "N/A"),
                     KhuVuc = locDict.GetValueOrDefault(emp.LocationId, "N/A"),
+                    
                 };
 
                 // Điền 31 ngày
@@ -71,12 +72,12 @@ namespace Application.Services
                     {
                         if (log.IsFullManDay == true)
                             row.DailyStatus[day - 1] = "1";
-                        else if (log.IsFullManDay == false && log.WorkingHours >= 4) // tùy quy định nửa công
-                            row.DailyStatus[day - 1] = "½";
+                        else if (log.IsFullManDay == false && log.WorkingHours >= 4 || log.IsFullManDay == false && log.WorkingHours > 6) // tùy quy định nửa công
+                            row.DailyStatus[day - 1] = "0.5";
                         else if (log.Note?.Contains("phép", StringComparison.OrdinalIgnoreCase) == true)
                             row.DailyStatus[day - 1] = "F";
                         else
-                            row.DailyStatus[day - 1] = "½";
+                            row.DailyStatus[day - 1] = "0.5";
                     }
                 }
 
@@ -189,10 +190,10 @@ namespace Application.Services
                     Day = day,
                     Status = log == null ? "" :
                              log.IsFullManDay == true ? "1" : "-",
-                    Hours = log?.WorkingHours,
-                    CheckIn = log?.CheckInTime.ToString("HH:mm"),
-                    CheckOut = log?.CheckOutTime?.ToString("HH:mm"),
-                    Note = log?.Note
+                    Hours = log?.WorkingHours ?? 0,
+                    CheckIn = log?.CheckInTime.ToString("HH:mm") ?? "-",
+                    CheckOut = log?.CheckOutTime?.ToString("HH:mm") ?? "-",
+                    Note = log?.Note ?? "-"
                 });
             }
 

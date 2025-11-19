@@ -16,7 +16,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
     private readonly IAttendanceLogRepository _attendanceLogRepository = attendanceLogRepository;
 
     // Cấu hình ca làm việc
-    private const double MIN_WORKING_HOURS = 11.75;  // ~11h45' (12h - 15' buffer)
+    private const double MIN_WORKING_HOURS = 4.0;  // ~7h45' (8h - 15' buffer)
     private const double MAX_WORKING_HOURS = 13.0;   // 13h (12h + 1h buffer)
 
     [HttpPost("checkin")]

@@ -40,63 +40,90 @@ public class AttendanceController(IAttendanceLogService attendanceLogService) : 
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add($"Chấm công {month:00}-{year}");
 
-        // Header chính
+        // Header cố định
         ws.Cell(1, 1).Value = "TT";
-        ws.Cell(1, 2).Value = "MS HT";
-        ws.Cell(1, 3).Value = "MSNV";
-        ws.Cell(1, 4).Value = "HỌ TÊN";
-        ws.Cell(1, 5).Value = "CHỨC VỤ";
-        ws.Cell(1, 6).Value = "PHÒNG BAN/MỤC TIÊU";
-        ws.Cell(1, 7).Value = "KV";
+        ws.Cell(1, 2).Value = "MSNV";
+        ws.Cell(1, 3).Value = "HỌ TÊN";
+        ws.Cell(1, 4).Value = "CHỨC VỤ";
+        ws.Cell(1, 5).Value = "PHÒNG BAN/MỤC TIÊU";
+        ws.Cell(1, 6).Value = "KV";
 
+        int daysInMonth = DateTime.DaysInMonth(year, month);
 
-        int col = 10;
-        for (int d = 1; d <= 31; d++) ws.Cell(1, col++).Value = d.ToString("D2");
+        int startCol = 7;
+        int col = startCol;
 
+        // ===== HÀNG 1: NGÀY =====
+        for (int d = 1; d <= daysInMonth; d++)
+            ws.Cell(1, col++).Value = d.ToString("00");
+
+        // Cột tổng công & tổng thời gian
         ws.Cell(1, col).Value = "TỔNG CÔNG";
+        ws.Cell(1, col + 1).Value = "TỔNG THỜI GIAN";
 
-        var headerRange = ws.Range(1, 1, 1, col);
+        // ===== HÀNG 2: THỨ =====
+        col = startCol;
+        for (int d = 1; d <= daysInMonth; d++)
+        {
+            var date = new DateTime(year, month, d);
+
+            // Lấy thứ dạng T2, T3, T4...
+            string thu = date.DayOfWeek switch
+            {
+                DayOfWeek.Monday => "T2",
+                DayOfWeek.Tuesday => "T3",
+                DayOfWeek.Wednesday => "T4",
+                DayOfWeek.Thursday => "T5",
+                DayOfWeek.Friday => "T6",
+                DayOfWeek.Saturday => "T7",
+                DayOfWeek.Sunday => "CN",
+                _ => ""
+            };
+
+            ws.Cell(2, col++).Value = thu;
+        }
+
+        // Style cho 2 hàng header
+        var headerRange = ws.Range(1, 1, 2, startCol + daysInMonth + 1);
         headerRange.Style.Font.Bold = true;
-        headerRange.Style.Fill.BackgroundColor = XLColor.LightGray;
         headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        headerRange.Style.Fill.BackgroundColor = XLColor.LightGray;
 
-        // Nhóm theo khu vực + chèn dòng header nhóm
+        // ===== DỮ LIỆU BẮT ĐẦU TỪ HÀNG 3 =====
+        int row = 3;
+
         var grouped = data.GroupBy(x => x.KhuVuc).OrderBy(g => g.Key);
-        int row = 2;
 
         foreach (var group in grouped)
         {
             if (!string.IsNullOrEmpty(group.Key))
             {
-                // Dòng header nhóm (xanh dương)
-                ws.Cell(row, 1).Value = group.Key == "HCM" ? "I - KHU VỰC TP.HCM" :
-                                       group.Key == "HN" ? "II - KHU VỰC HÀ NỘI" :
-                                       group.Key == "DN" ? "III - KHU VỰC ĐÀ NẴNG" : group.Key;
-
-                ws.Range(row, 1, row, col).Merge();
-                ws.Range(row, 1, row, col).Style.Font.Bold = true;
-                ws.Range(row, 1, row, col).Style.Fill.BackgroundColor = XLColor.FromHtml("#CFE2F3");
-                ws.Range(row, 1, row, col).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+                ws.Range(row, 1, row, startCol + daysInMonth + 1).Merge();
+                ws.Cell(row, 1).Value = $"Khu vực: {group.Key}";
+                ws.Range(row, 1, row, startCol + daysInMonth + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#CFE2F3");
+                ws.Range(row, 1, row, startCol + daysInMonth + 1).Style.Font.Bold = true;
                 row++;
             }
 
-            int sttInGroup = 1;
+            int stt = 1;
             foreach (var item in group.OrderBy(x => x.MSNV))
             {
-                ws.Cell(row, 1).Value = sttInGroup++;
-                ws.Cell(row, 2).Value = item.MSHT;
-                ws.Cell(row, 3).Value = item.MSNV;
-                ws.Cell(row, 4).Value = item.HoTen;
-                ws.Cell(row, 5).Value = item.ChucVu;
-                ws.Cell(row, 6).Value = item.PhongBan;
-                ws.Cell(row, 7).Value = item.KhuVuc;
-                ws.Cell(row, 8).Value = item.NgayVaoCongTy;
-                ws.Cell(row, 9).Value = item.NghiViec;
+                ws.Cell(row, 1).Value = stt++;
+                ws.Cell(row, 2).Value = item.MSNV;
+                ws.Cell(row, 3).Value = item.HoTen;
+                ws.Cell(row, 4).Value = item.ChucVu;
+                ws.Cell(row, 5).Value = item.PhongBan;
+                ws.Cell(row, 6).Value = item.KhuVuc;
 
-                for (int d = 0; d < 31; d++)
-                    ws.Cell(row, 10 + d).Value = item.DailyStatus[d];
+                // fill daily status
+                for (int d = 0; d < daysInMonth; d++)
+                    ws.Cell(row, startCol + d).Value = item.DailyStatus[d];
 
-                ws.Cell(row, 10 + 31).Value = item.TongCong;
+                // tổng công
+                ws.Cell(row, startCol + daysInMonth).Value = item.TongCong;
+
+                // tổng thời gian (nếu có)
+                //ws.Cell(row, startCol + daysInMonth + 1).Value = item. ?? "";
 
                 row++;
             }

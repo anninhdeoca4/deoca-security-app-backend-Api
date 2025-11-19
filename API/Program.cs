@@ -65,10 +65,15 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+    app.Use(async (context, next) =>
+    {
+        context.Request.Scheme = "http";  // ép scheme về http
+        await next();
+    });
 }
 app.UseCors("AllowAll");
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
