@@ -10,7 +10,7 @@ namespace API.Controllers
     [ApiController]
     public class AuthController(IAuthService authService) : ControllerBase
     {
-        [HttpPost("token")]
+        [HttpPost("login")]
         public async Task<IActionResult> GenerateToken(LoginRequest request)
         {
             string code = request.Code;

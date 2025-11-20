@@ -8,7 +8,7 @@ namespace Infrastructure.Entities
 {
     public class Employee
     {
-        public required int Id { get; set; }
+        public int Id { get; set; }
         public required string Code { get; set; }
         public required string Name { get; set; }
         public required string Phone { get; set; }

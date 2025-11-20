@@ -38,6 +38,14 @@ public class EmployeeRepository : IEmployeeRepository
         return await _dbSet.AsNoTracking().FirstOrDefaultAsync(predicate);
     }
 
+    public async Task<Employee?> GetLastEmployeeByCodeAsync()
+    {
+        return await _dbSet
+       .AsNoTracking()
+       .OrderByDescending(e => e.Code)
+       .FirstOrDefaultAsync();
+    }
+
     public async Task<IEnumerable<Employee>> GetsAsync()
     {
         return await _dbSet.AsNoTracking().ToListAsync();
