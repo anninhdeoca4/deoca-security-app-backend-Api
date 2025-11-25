@@ -15,10 +15,10 @@ public class AuthService(IConfiguration configuration, IEmployeeRepository emplo
     public async Task<LoginRespone> GenerateToken(string code)
     {
         // Implementation to generate JWT token for the employee
-        var employee = await employeeRepository.GetByPropertyAsync(e => e.Code == code) ?? throw new Exception("Employee not found");
+        var employee = await employeeRepository.GetByPropertyAsync(e => e.MSHT == code) ?? throw new Exception("Employee not found");
         var position = await positionRepository.GetByPropertyAsync(p => p.Id == employee.PositionId);
         var token = GenerateJwtToken(employee, position?.Name);
-        return new LoginRespone { Code = code, Token = token, Username = employee.Name };
+        return new LoginRespone { MSHT = code, Token = token, Username = employee.Name };
     }
 
     private string GenerateJwtToken(Employee employee, string? positionName = null)
@@ -33,8 +33,8 @@ public class AuthService(IConfiguration configuration, IEmployeeRepository emplo
 
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, employee.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.UniqueName, employee.Code),
+            new Claim(JwtRegisteredClaimNames.Sub, employee.MSHT),
+            new Claim(JwtRegisteredClaimNames.UniqueName, employee.MSNV),
             new Claim("full_name", employee.Name ?? ""),
             new Claim("role", positionName ?? ""),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())

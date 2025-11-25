@@ -48,11 +48,11 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime?>("CheckOutTime")
                         .HasColumnType("timestamp");
 
-                    b.Property<int>("EmployeeId")
-                        .HasColumnType("integer");
-
                     b.Property<bool>("IsFullManDay")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("MSHT")
+                        .HasColumnType("character varying(10)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
@@ -69,7 +69,7 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EmployeeId");
+                    b.HasIndex("MSHT");
 
                     b.ToTable("AttendanceLogs");
                 });
@@ -104,20 +104,13 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Infrastructure.Entities.Employee", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<string>("MSHT")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.Property<string>("AvatarUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
 
                     b.Property<int>("DepartmentId")
                         .HasMaxLength(10)
@@ -127,8 +120,16 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateOnly?>("LeaveDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("LocationId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("MSNV")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -144,15 +145,15 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("integer");
 
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
+                    b.HasKey("MSHT");
 
                     b.HasIndex("DepartmentId");
 
@@ -160,6 +161,12 @@ namespace Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("LocationId");
+
+                    b.HasIndex("MSHT")
+                        .IsUnique();
+
+                    b.HasIndex("MSNV")
+                        .IsUnique();
 
                     b.HasIndex("Phone")
                         .IsUnique();
@@ -244,9 +251,8 @@ namespace Infrastructure.Migrations
                 {
                     b.HasOne("Infrastructure.Entities.Employee", "Employee")
                         .WithMany("AttendanceLogs")
-                        .HasForeignKey("EmployeeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("MSHT")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Employee");
                 });

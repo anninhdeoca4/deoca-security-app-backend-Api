@@ -29,17 +29,21 @@ namespace Infrastructure.Persistence
             // === Employee ===
             modelBuilder.Entity<Employee>(entity =>
             {
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Id).UseIdentityByDefaultColumn();
+                entity.HasKey(e => e.MSHT);
 
-                entity.Property(e => e.Code).HasMaxLength(10).IsRequired();
+
+                entity.Property(e => e.MSHT).HasMaxLength(10).IsRequired();
+                entity.Property(e => e.MSNV).HasMaxLength(10).IsRequired();
+
                 entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
                 entity.Property(e => e.Phone).HasMaxLength(15).IsRequired();
                 entity.Property(e => e.Email).HasMaxLength(100);
                 entity.Property(e => e.AvatarUrl).HasMaxLength(500);
                 entity.Property(e => e.Status).HasDefaultValue(1);
 
-                entity.HasIndex(e => e.Code).IsUnique();
+                entity.HasIndex(e => e.MSHT).IsUnique();
+                entity.HasIndex(e => e.MSNV).IsUnique();
+
                 entity.HasIndex(e => e.Phone).IsUnique();
                 entity.HasIndex(e => e.Email).IsUnique();
 
@@ -104,7 +108,7 @@ namespace Infrastructure.Persistence
 
                 entity.HasOne(a => a.Employee)
                       .WithMany(e => e.AttendanceLogs)
-                      .HasForeignKey(a => a.EmployeeId)
+                      .HasForeignKey(a => a.MSHT)
                       .OnDelete(DeleteBehavior.Cascade);
             });
 

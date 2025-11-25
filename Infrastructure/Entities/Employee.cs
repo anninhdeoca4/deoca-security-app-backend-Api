@@ -8,8 +8,11 @@ namespace Infrastructure.Entities
 {
     public class Employee
     {
-        public int Id { get; set; }
-        public required string Code { get; set; }
+        public required string MSHT { get; set; }
+        public required string MSNV { get; set; }
+        
+        public DateOnly StartDate { get; set; }
+        public DateOnly? LeaveDate { get; set; }
         public required string Name { get; set; }
         public required string Phone { get; set; }
         public string? Email { get; set; }

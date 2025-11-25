@@ -13,7 +13,7 @@ namespace Application.Services
         ILocationRepository locationRepository
     ) : IAttendanceLogService
     {
-        public async Task<IEnumerable<AttendanceLogFullExcelDto>> GetAllEmployeeMonthlyDetailForExcelAsync(int month, int year)
+        public async Task<IEnumerable<AttendanceLogFullExcelDto>> GetAllEmployeeMonthlyDetailForExcelAsync(int month, int year, bool isSimplify)
         {
             // Validate
             if (month < 1 || month > 12) throw new ArgumentException("Tháng không hợp lệ");
@@ -24,7 +24,7 @@ namespace Application.Services
 
             // 1. Lấy toàn bộ log trong tháng
             var logs = await attendanceLogRepository.GetByDateRangeAsync(startDate, endDate);
-            var logsByEmp = logs.GroupBy(x => x.EmployeeId)
+            var logsByEmp = logs.GroupBy(x => x.MSHT)
                                 .ToDictionary(g => g.Key, g => g.ToList());
 
             // 2. Lấy tất cả nhân viên (có log hoặc không cũng được, tùy yêu cầu)
@@ -38,15 +38,17 @@ namespace Application.Services
             var result = new List<AttendanceLogFullExcelDto>();
 
             int globalStt = 1;
-            foreach (var emp in allEmployees.OrderBy(e => e.LocationId).ThenBy(e => e.Code))
+            foreach (var emp in allEmployees.OrderBy(e => e.LocationId).ThenBy(e => e.MSHT))
             {
-                var empLogs = logsByEmp.GetValueOrDefault(emp.Id) ?? new List<AttendanceLog>();
+                var empLogs = logsByEmp.GetValueOrDefault(emp.MSHT) ?? [];
 
                 var row = new AttendanceLogFullExcelDto
                 {
                     STT = globalStt++,
-                    MSNV = emp.Code,
+                    MSNV = emp.MSNV,
+                    MSHT = emp.MSHT,
                     HoTen = emp.Name,
+                    NgayVaoCongTy = emp.StartDate.ToString("dd/MM/yyyy") ?? "N/A",
                     ChucVu = posDict.GetValueOrDefault(emp.PositionId, "N/A"),
                     PhongBan = deptDict.GetValueOrDefault(emp.DepartmentId, "N/A"),
                     KhuVuc = locDict.GetValueOrDefault(emp.LocationId, "N/A"),
@@ -70,14 +72,21 @@ namespace Application.Services
                     }
                     else
                     {
-                        if (log.IsFullManDay == true)
-                            row.DailyStatus[day - 1] = "1";
-                        else if (log.IsFullManDay == false && log.WorkingHours >= 4 || log.IsFullManDay == false && log.WorkingHours > 6) // tùy quy định nửa công
-                            row.DailyStatus[day - 1] = "0.5";
-                        else if (log.Note?.Contains("phép", StringComparison.OrdinalIgnoreCase) == true)
-                            row.DailyStatus[day - 1] = "F";
+                        if (isSimplify)
+                        {
+                            if (log.IsFullManDay == true)
+                                row.DailyStatus[day - 1] = "1";
+                            else if (log.IsFullManDay == false && log.WorkingHours >= 4 || log.IsFullManDay == false && log.WorkingHours > 6) // tùy quy định nửa công
+                                row.DailyStatus[day - 1] = "0.5";
+                            else if (log.Note?.Contains("phép", StringComparison.OrdinalIgnoreCase) == true)
+                                row.DailyStatus[day - 1] = "F";
+                            else
+                                row.DailyStatus[day - 1] = "0.5";
+                        }
                         else
-                            row.DailyStatus[day - 1] = "0.5";
+                        {
+                            row.DailyStatus[day - 1] = log.WorkingHours.ToString() ?? "0";
+                        }
                     }
                 }
 
@@ -106,8 +115,8 @@ namespace Application.Services
                 return Enumerable.Empty<AttendanceLogDashboardDto>();
 
             // 4. Lấy danh sách nhân viên liên quan
-            var employeeIds = logs.Select(l => l.EmployeeId).Distinct().ToList();
-            var employees = await employeeRepository.GetsByPropertyAsync(e => employeeIds.Contains(e.Id));
+            var employeeIds = logs.Select(l => l.MSHT).Distinct().ToList();
+            var employees = await employeeRepository.GetsByPropertyAsync(e => employeeIds.Contains(e.MSHT));
             if (!employees.Any())
                 return Enumerable.Empty<AttendanceLogDashboardDto>();
 
@@ -120,10 +129,10 @@ namespace Application.Services
             var totalDaysInMonth = DateTime.DaysInMonth(year, month);
 
             var results = logs
-                .GroupBy(log => log.EmployeeId)
+                .GroupBy(log => log.MSHT)
                 .Select(g =>
                 {
-                    var emp = employees.FirstOrDefault(e => e.Id == g.Key);
+                    var emp = employees.FirstOrDefault(e => e.MSHT == g.Key);
                     if (emp == null) return null;
 
                     var fullManDays = g.Count(l => l.IsFullManDay == true);
@@ -132,7 +141,8 @@ namespace Application.Services
 
                     return new AttendanceLogDashboardDto
                     {
-                        Code = emp.Code,
+                        MSHT = emp.MSHT,
+                        MSNV = emp.MSNV,
                         FullName = emp.Name,
                         Position = positions.GetValueOrDefault(emp.PositionId, "N/A"),
                         Department = departments.GetValueOrDefault(emp.DepartmentId, "N/A"),
@@ -146,7 +156,7 @@ namespace Application.Services
                     };
                 })
                 .Where(x => x != null)!
-                .OrderBy(x => x.Code)
+                .OrderBy(x => x.MSHT)
                 .ToList();
 
             return results;
@@ -162,7 +172,7 @@ namespace Application.Services
                 throw new ArgumentException("Month must be between 1 and 12", nameof(month));
 
             // 2. Tìm nhân viên theo mã
-            var employee = await employeeRepository.GetsByPropertyAsync(e => e.Code == msnv);
+            var employee = await employeeRepository.GetsByPropertyAsync(e => e.MSHT == msnv);
             var emp = employee.FirstOrDefault();
             if (emp == null)
                 return null;
@@ -173,7 +183,7 @@ namespace Application.Services
             var totalDaysInMonth = DateTime.DaysInMonth(year, month);
 
             // 4. Lấy log của nhân viên trong tháng
-            var logs = await attendanceLogRepository.GetByEmployeeAndMonthAsync(emp.Id, year, month);
+            var logs = await attendanceLogRepository.GetByEmployeeAndMonthAsync(emp.MSHT, year, month);
 
             // 5. Load tham chiếu
             var position = await positionRepository.GetByPropertyAsync(p => p.Id == emp.PositionId);
@@ -193,7 +203,11 @@ namespace Application.Services
                     Hours = log?.WorkingHours ?? 0,
                     CheckIn = log?.CheckInTime.ToString("HH:mm") ?? "-",
                     CheckOut = log?.CheckOutTime?.ToString("HH:mm") ?? "-",
-                    Note = log?.Note ?? "-"
+                    Note = log?.Note ?? "-",
+                    CheckInLatitude = log?.CheckInLatitude,
+                    CheckInLongtitude = log?.CheckInLongitude,
+                    CheckOutLatitude = log?.CheckOutLatitude,
+                    CheckOutLongtitude = log?.CheckOutLongitude
                 });
             }
 
@@ -205,7 +219,7 @@ namespace Application.Services
             // 8. Trả về DTO
             return new AttendanceLogDetailDto
             {
-                EmpId = emp.Code,
+                MSHT = emp.MSHT,
                 FullName = emp.Name,
                 Position = position?.Name ?? "Nhân viên",
                 Department = department?.Name ?? "N/A",

@@ -38,14 +38,6 @@ public class EmployeeRepository : IEmployeeRepository
         return await _dbSet.AsNoTracking().FirstOrDefaultAsync(predicate);
     }
 
-    public async Task<Employee?> GetLastEmployeeByCodeAsync()
-    {
-        return await _dbSet
-       .AsNoTracking()
-       .OrderByDescending(e => e.Code)
-       .FirstOrDefaultAsync();
-    }
-
     public async Task<IEnumerable<Employee>> GetsAsync()
     {
         return await _dbSet.AsNoTracking().ToListAsync();
@@ -56,19 +48,19 @@ public class EmployeeRepository : IEmployeeRepository
         return await _dbSet.AsNoTracking().Where(predicate).ToListAsync();
     }
 
-    public async Task UpdateAsync(int id, Employee entity)
+    public async Task UpdateAsync(int MSHT, Employee entity)
     {
-        ArgumentNullException.ThrowIfNull(entity);
+        //ArgumentNullException.ThrowIfNull(entity);
 
-        var existing = await _dbSet.FirstOrDefaultAsync(e => e.Id == id) ?? throw new KeyNotFoundException($"Không tìm thấy Employee với Id = {id}");
-        // Update các trường cần thiết
-        existing.Name = entity.Name;
-        existing.PositionId = entity.PositionId;
-        existing.DepartmentId = entity.DepartmentId;
-        existing.AvatarUrl = entity.AvatarUrl;
-        existing.Phone = entity.Phone;
-        existing.LocationId = entity.LocationId;
-        existing.Email = entity.Email;
+        //var existing = await _dbSet.FirstOrDefaultAsync(e => e.MSHT == MSHT) ?? throw new KeyNotFoundException($"Không tìm thấy Employee với Id = {id}");
+        //// Update các trường cần thiết
+        //existing.Name = entity.Name;
+        //existing.PositionId = entity.PositionId;
+        //existing.DepartmentId = entity.DepartmentId;
+        //existing.AvatarUrl = entity.AvatarUrl;
+        //existing.Phone = entity.Phone;
+        //existing.LocationId = entity.LocationId;
+        //existing.Email = entity.Email;
         // Add more fields if needed
         try
         {

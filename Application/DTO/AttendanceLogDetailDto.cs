@@ -6,7 +6,8 @@
     public class AttendanceLogDetailDto
     {
         // === THÔNG TIN NHÂN VIÊN ===
-        public string EmpId { get; set; } = string.Empty;
+        public string MSHT { get; set; } = string.Empty;
+        public string MSNV { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string Position { get; set; } = "Nhân viên";
         public string Department { get; set; } = string.Empty;
@@ -35,5 +36,9 @@
         public string? CheckIn { get; set; }            // "08:30"
         public string? CheckOut { get; set; }           // "17:45"
         public string? Note { get; set; }               // "Nghỉ phép", "Tăng ca"
+        public double? CheckInLongtitude { get; set; }          // Kinh độ
+        public double? CheckInLatitude { get; set; }           // Vĩ độ
+        public double? CheckOutLongtitude { get; set; }          // Kinh độ
+        public double? CheckOutLatitude { get; set; }           // Vĩ độ
     }
 }

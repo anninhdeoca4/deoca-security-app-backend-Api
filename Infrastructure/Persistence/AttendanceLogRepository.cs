@@ -13,10 +13,10 @@ namespace Infrastructure.Repositories
         {
             _context = context;
         }
-        public async Task<AttendanceLog?> GetLatestIncompleteLogAsync(int employeeId)
+        public async Task<AttendanceLog?> GetLatestIncompleteLogAsync(string MSHT)
         {
             return await _context.AttendanceLogs
-                .Where(x => x.EmployeeId == employeeId && x.CheckOutTime == null)
+                .Where(x => x.MSHT == MSHT && x.CheckOutTime == null)
                 .OrderByDescending(x => x.CheckInTime)
                 .FirstOrDefaultAsync();
         }
@@ -68,12 +68,12 @@ namespace Infrastructure.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task<AttendanceLog?> GetTodayLogAsync(int employeeId, DateTime date)
+        public async Task<AttendanceLog?> GetTodayLogAsync(string MSHT, DateTime date)
         {
             return await _context.AttendanceLogs
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x =>
-                    x.EmployeeId == employeeId &&
+                    x.MSHT == MSHT &&
                     x.CheckInTime.Date == date.Date);
         }
 
@@ -99,7 +99,7 @@ namespace Infrastructure.Repositories
         /// <summary>
         /// Lấy log của 1 nhân viên trong 1 tháng
         /// </summary>
-        public async Task<IEnumerable<AttendanceLog>> GetByEmployeeAndMonthAsync(int employeeId, int year, int month)
+        public async Task<IEnumerable<AttendanceLog>> GetByEmployeeAndMonthAsync(string MSHT, int year, int month)
         {
             var startDate = new DateOnly(year, month, 1);
             var endDate = startDate.AddMonths(1).AddDays(-1);
@@ -110,7 +110,7 @@ namespace Infrastructure.Repositories
             return await _context.AttendanceLogs
                 .AsNoTracking()
                 .Where(x =>
-                    x.EmployeeId == employeeId &&
+                    x.MSHT == MSHT &&
                     x.CheckInTime >= start &&
                     x.CheckInTime <= end)
                 .ToListAsync();
@@ -119,7 +119,7 @@ namespace Infrastructure.Repositories
         /// <summary>
         /// Đếm số ngày công đầy đủ (IsFullManDay = true)
         /// </summary>
-        public async Task<int> CountFullManDaysAsync(int employeeId, int year, int month)
+        public async Task<int> CountFullManDaysAsync(string MSHT, int year, int month)
         {
             var startDate = new DateOnly(year, month, 1);
             var endDate = startDate.AddMonths(1).AddDays(-1);
@@ -129,7 +129,7 @@ namespace Infrastructure.Repositories
 
             return await _context.AttendanceLogs
                 .Where(x =>
-                    x.EmployeeId == employeeId &&
+                    x.MSHT == MSHT &&
                     x.CheckInTime >= start &&
                     x.CheckInTime <= end &&
                     x.IsFullManDay == true)
@@ -139,7 +139,7 @@ namespace Infrastructure.Repositories
         /// <summary>
         /// Tính tổng giờ làm trong tháng
         /// </summary>
-        public async Task<double> SumWorkingHoursAsync(int employeeId, int year, int month)
+        public async Task<double> SumWorkingHoursAsync(string MSHT, int year, int month)
         {
             var startDate = new DateOnly(year, month, 1);
             var endDate = startDate.AddMonths(1).AddDays(-1);
@@ -149,7 +149,7 @@ namespace Infrastructure.Repositories
 
             var totalMinutes = await _context.AttendanceLogs
                 .Where(x =>
-                    x.EmployeeId == employeeId &&
+                    x.MSHT == MSHT &&
                     x.CheckInTime >= start &&
                     x.CheckInTime <= end &&
                     x.WorkingHours != null)

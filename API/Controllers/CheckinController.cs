@@ -19,16 +19,23 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
     private const double MIN_WORKING_HOURS = 4.0;  // ~7h45' (8h - 15' buffer)
     private const double MAX_WORKING_HOURS = 13.0;   // 13h (12h + 1h buffer)
     [HttpPost("register-employee")]
-    public async Task<IActionResult> RegisterEmployee([FromForm] IFormFile facePhoto, [FromForm] RegisterEmployeeDto registerEmployee)
+    public async Task<IActionResult> RegisterEmployee(
+     [FromForm] IFormFile facePhoto,
+     [FromForm] RegisterEmployeeDto registerEmployee)
     {
-        var lastEmp = await _employeeRepository.GetLastEmployeeByCodeAsync();
-        int nextNumber = lastEmp == null
-    ? 1
-    : int.Parse(lastEmp.Code.Substring(2)) + 1;
-        string newCode = $"DC{nextNumber:D3}";
-        Employee newEmployee = new Employee
+        // === VALIDATE INPUT ===
+        if (facePhoto == null || facePhoto.Length == 0)
+            return BaseResponse<string>.BadRequest("Ảnh không hợp lệ").ToActionResult();
+
+        if (registerEmployee == null)
+            return BaseResponse<string>.BadRequest("Thiếu dữ liệu nhân viên").ToActionResult();
+
+        // === TẠO MÃ NHÂN VIÊN ===
+
+        Employee newEmployee = new()
         {
-            Code = newCode,
+            MSNV = registerEmployee.MSNV,
+            MSHT = registerEmployee.MSHT,
             DepartmentId = registerEmployee.DepartmentId,
             LocationId = registerEmployee.LocationId,
             Name = registerEmployee.Name,
@@ -37,40 +44,53 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             Email = registerEmployee.Email,
             Status = 1
         };
+
+        // === GỌI AI REGISTER FACE ===
         try
         {
-
-
-            // === 4. Gọi AI nhận diện khuôn mặt ===
             HttpClient client = _httpClientFactory.CreateClient("InsecureClient");
-            MultipartFormDataContent formData = [];
-            StreamContent imageContent = new(facePhoto.OpenReadStream());
+            MultipartFormDataContent formData = new();
+
+            using var stream = facePhoto.OpenReadStream();
+            var imageContent = new StreamContent(stream);
             imageContent.Headers.ContentType = new MediaTypeHeaderValue(facePhoto.ContentType);
+
             formData.Add(imageContent, "file", facePhoto.FileName);
-            formData.Add(new StringContent(newCode), "code");
+            formData.Add(new StringContent(registerEmployee.MSHT), "code");
             formData.Add(new StringContent(registerEmployee.Name), "name");
 
+            var response = await client.PostAsync("register", formData);
 
-            HttpResponseMessage response;
-            try
+            if (!response.IsSuccessStatusCode)
             {
-                response = await client.PostAsync("register", formData);
-                _ = response.EnsureSuccessStatusCode();
+                var err = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"AI Service Error: {err}");
+                return BaseResponse<string>.BadRequest("AI không nhận diện được khuôn mặt.").ToActionResult();  
             }
-            catch (Exception ex)
-            {
-                // TODO: Log error với ILogger thay vì expose exception
-                return BaseResponse<string>.BadRequest($"Python: {ex.Message}").ToActionResult();
-            }
+        }
+        catch (HttpRequestException ex)
+        {
+            return BaseResponse<string>.BadRequest("Không kết nối được AI service").ToActionResult();
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<string>.BadRequest("Lỗi hệ thống khi gọi AI service").ToActionResult();
+        }
 
+        // === LƯU DATABASE ===
+        try
+        {
             await _employeeRepository.CreateAsync(newEmployee);
         }
         catch (Exception ex)
         {
-            return BaseResponse<string>.BadRequest($"Dotnet: {ex.Message}").ToActionResult();
+
+            return BaseResponse<string>.BadRequest("Không lưu được dữ liệu nhân viên").ToActionResult();
         }
-        return BaseResponse<string>.SuccessReturn(newCode).ToActionResult();
+
+        return BaseResponse<string>.SuccessReturn(registerEmployee.MSHT).ToActionResult();
     }
+
     [HttpPost("checkin")]
     public async Task<IActionResult> CheckIn([FromForm] IFormFile photo, [FromForm] string code, [FromForm] double latitude, [FromForm] double longitude)
     {
@@ -87,7 +107,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
         }
 
         // === 3. Kiểm tra nhân viên ===
-        Employee? employee = await _employeeRepository.GetByPropertyAsync(e => e.Code == code);
+        Employee? employee = await _employeeRepository.GetByPropertyAsync(e => e.MSHT == code);
         if (employee == null)
         {
             return BaseResponse<string>.BadRequest("Nhân viên không tồn tại").ToActionResult();
@@ -118,14 +138,14 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
         FaceRecognitionResponse? faceRecognitionResponse = JsonSerializer.Deserialize<FaceRecognitionResponse>(jsonResponse, options);
 
         if (faceRecognitionResponse == null ||
-            faceRecognitionResponse.Code != employee.Code ||
+            faceRecognitionResponse.Code != employee.MSHT ||
             !faceRecognitionResponse.Recognized)
         {
             return BaseResponse<string>.BadRequest($"Khuôn mặt không khớp. Confidence: {faceRecognitionResponse?.Confidence ?? 0:F1}%").ToActionResult();
         }
 
         // === 5. Lấy bản ghi chưa hoàn tất gần nhất ===
-        AttendanceLog? incompleteLog = await _attendanceLogRepository.GetLatestIncompleteLogAsync(employee.Id);
+        AttendanceLog? incompleteLog = await _attendanceLogRepository.GetLatestIncompleteLogAsync(employee.MSHT);
 
         // === 6. XỬ LÝ LOGIC CHECK-IN / CHECK-OUT ===
         if (incompleteLog == null)
@@ -133,7 +153,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             // === TRƯỜNG HỢP 1: Tạo check-in mới ===
             AttendanceLog newLog = new()
             {
-                EmployeeId = employee.Id,
+                MSHT = employee.MSHT,
                 CheckInTime = DateTime.Now,
                 CheckInLongitude = longitude,
                 CheckInLatitude = latitude

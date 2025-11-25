@@ -26,7 +26,7 @@
             foreach (var s in DailyStatus)
             {
                 if (s == "1") total += 1.0;
-                else if (s == "½") total += 0.5;
+                else if (s == "0.5") total += 0.5;
                 // F, X, trống = 0
             }
             return total;

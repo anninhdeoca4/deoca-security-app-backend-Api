@@ -6,5 +6,4 @@ namespace Infrastructure.Repositories;
 
 public interface IEmployeeRepository : IReadRepository<Employee>, ICreateRepository<Employee>, IUpdateRepository<Employee>, IDeleteRepository
 {
-    Task<Employee?> GetLastEmployeeByCodeAsync();
 }
