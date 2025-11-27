@@ -156,7 +156,8 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
                 MSHT = employee.MSHT,
                 CheckInTime = DateTime.Now,
                 CheckInLongitude = longitude,
-                CheckInLatitude = latitude
+                CheckInLatitude = latitude,
+                WorkingHours = 0.0
             };
 
             await _attendanceLogRepository.CreateAsync(newLog);

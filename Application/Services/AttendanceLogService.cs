@@ -25,7 +25,7 @@ namespace Application.Services
             // 1. Lấy toàn bộ log trong tháng
             var logs = await attendanceLogRepository.GetByDateRangeAsync(startDate, endDate);
             var logsByEmp = logs.GroupBy(x => x.MSHT)
-                                .ToDictionary(g => g.Key, g => g.ToList());
+                                .ToDictionary(g => g.Key ?? string.Empty, g => g.ToList());
 
             // 2. Lấy tất cả nhân viên (có log hoặc không cũng được, tùy yêu cầu)
             var allEmployees = await employeeRepository.GetsAsync(); // hoặc chỉ lấy có log
@@ -52,7 +52,7 @@ namespace Application.Services
                     ChucVu = posDict.GetValueOrDefault(emp.PositionId, "N/A"),
                     PhongBan = deptDict.GetValueOrDefault(emp.DepartmentId, "N/A"),
                     KhuVuc = locDict.GetValueOrDefault(emp.LocationId, "N/A"),
-                    
+
                 };
 
                 // Điền 31 ngày
@@ -112,13 +112,13 @@ namespace Application.Services
             // 3. Lấy tất cả log trong tháng
             var logs = await attendanceLogRepository.GetByDateRangeAsync(startDate, endDate);
             if (logs == null || !logs.Any())
-                return Enumerable.Empty<AttendanceLogDashboardDto>();
+                return [];
 
             // 4. Lấy danh sách nhân viên liên quan
             var employeeIds = logs.Select(l => l.MSHT).Distinct().ToList();
             var employees = await employeeRepository.GetsByPropertyAsync(e => employeeIds.Contains(e.MSHT));
             if (!employees.Any())
-                return Enumerable.Empty<AttendanceLogDashboardDto>();
+                return [];
 
             // 5. Load toàn bộ dữ liệu tham chiếu (Position, Department, Location)
             var positions = (await positionRepository.GetsAsync()).ToDictionary(p => p.Id, p => p.Name);
@@ -155,8 +155,9 @@ namespace Application.Services
                         TotalDaysInMonth = totalDaysInMonth
                     };
                 })
-                .Where(x => x != null)!
-                .OrderBy(x => x.MSHT)
+                .Where(x => x != null)
+                .OrderBy(x => x!.MSHT)
+                .Cast<AttendanceLogDashboardDto>()
                 .ToList();
 
             return results;
@@ -192,24 +193,89 @@ namespace Application.Services
 
             // 6. Tạo danh sách 31 ngày
             var days = new List<DailyAttendanceDto>();
+
             for (int day = 1; day <= totalDaysInMonth; day++)
             {
-                var log = logs.FirstOrDefault(l => l.CheckInTime.Day == day);
+                DateTime currentDate = new DateTime(year, month, day);
+
+                // Tìm các log giao với ngày hiện tại
+                var dayLogs = logs
+                    .Where(l =>
+                        l.CheckInTime.Date <= currentDate &&
+                        l.CheckOutTime.Value.Date >= currentDate)
+                    .ToList();
+
+                string status = "-";
+                double _totalHours = 0;
+                string timeDisplay = "";
+                string checkInDisplay = "-";
+                string checkOutDisplay = "-";
+                string noteDisplay = "-";
+
+                var firstLogOfDay = dayLogs.FirstOrDefault(); // để lấy tọa độ đúng ngày
+
+                foreach (var log in dayLogs)
+                {
+                    bool isNightShift = log.CheckInTime.Date != log.CheckOutTime.Value.Date;
+
+                    // Giờ bắt đầu trong ngày
+                    DateTime start = log.CheckInTime.Date == currentDate
+                        ? log.CheckInTime
+                        : currentDate.Date; // 00:00
+
+                    // Giờ kết thúc trong ngày
+                    DateTime end = log.CheckOutTime.Value.Date == currentDate
+                        ? log.CheckOutTime.Value
+                        : currentDate.Date.AddDays(1); // 24:00
+
+                    // Hiển thị 24:00
+                    string endStr = end.TimeOfDay == TimeSpan.Zero && end.Date > currentDate
+                        ? "24:00"
+                        : end.ToString("HH:mm");
+
+                    timeDisplay += $"{start:HH:mm}-{endStr}; ";
+
+                    // Ngày kết thúc thật → gán checkout + totalHours
+                    if (log.CheckOutTime.Value.Date == currentDate)
+                    {
+                        checkOutDisplay = log.CheckOutTime.Value.ToString("HH:mm");
+                        _totalHours = (log.CheckOutTime.Value - log.CheckInTime).TotalHours;
+                    }
+
+                    // Ngày bắt đầu thật → gán checkin + note ca đêm
+                    if (log.CheckInTime.Date == currentDate)
+                    {
+                        checkInDisplay = log.CheckInTime.ToString("HH:mm");
+
+                        if (isNightShift)
+                            noteDisplay = "Ca đêm";
+                        else if (!string.IsNullOrWhiteSpace(log.Note))
+                            noteDisplay = log.Note;
+                    }
+
+                    status = "1";
+                }
+
+                // Xóa dấu ; cuối
+                if (timeDisplay.EndsWith("; "))
+                    timeDisplay = timeDisplay[..^2];
+
                 days.Add(new DailyAttendanceDto
                 {
                     Day = day,
-                    Status = log == null ? "" :
-                             log.IsFullManDay == true ? "1" : "-",
-                    Hours = log?.WorkingHours ?? 0,
-                    CheckIn = log?.CheckInTime.ToString("HH:mm") ?? "-",
-                    CheckOut = log?.CheckOutTime?.ToString("HH:mm") ?? "-",
-                    Note = log?.Note ?? "-",
-                    CheckInLatitude = log?.CheckInLatitude,
-                    CheckInLongtitude = log?.CheckInLongitude,
-                    CheckOutLatitude = log?.CheckOutLatitude,
-                    CheckOutLongtitude = log?.CheckOutLongitude
+                    Status = status,
+                    Hours = _totalHours,
+                    CheckIn = checkInDisplay,
+                    CheckOut = checkOutDisplay,
+                    Note = noteDisplay,
+                    CheckInLatitude = firstLogOfDay?.CheckInLatitude,
+                    CheckInLongtitude = firstLogOfDay?.CheckInLongitude,
+                    CheckOutLatitude = firstLogOfDay?.CheckOutLatitude,
+                    CheckOutLongtitude = firstLogOfDay?.CheckOutLongitude
                 });
             }
+
+
 
             // 7. Tính tổng hợp
             var workdays = logs.Count(l => l.IsFullManDay == true);

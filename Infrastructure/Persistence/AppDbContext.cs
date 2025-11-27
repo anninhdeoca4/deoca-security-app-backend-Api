@@ -16,14 +16,20 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Position> Positions => Set<Position>();
         public virtual DbSet<Location> Locations => Set<Location>();
 
+        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        //{
+        //    if (!optionsBuilder.IsConfigured)
+        //    {
+        //        optionsBuilder.UseNpgsql("Host=db.kdaddxgrptddmulnfzzp.supabase.co; Database=postgres;Port=5432; Username=postgres; Password=Akaka0406*");
+        //    }
+        //}
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            if (!optionsBuilder.IsConfigured)
-            {
-                optionsBuilder.UseNpgsql("Host=localhost;Database=dc_database;Username=postgres;Password=Abcd1234");
-            }
+            optionsBuilder.UseNpgsql(
+                "Host=pg-22fa5ebb-project-4bf7.g.aivencloud.com;Port=10458;Database=defaultdb;Username=avnadmin;Password=AVNS_-CCBo0gbVQow3cAJWXM;SSL Mode=Require;Trust Server Certificate=true"
+            );
         }
-
+        // dotnet ef dbcontext scaffold "Host=dpg-d4k187ogjchc739s1oq0-a.oregon-postgres.render.com;Port=5432;Database=deoca_sercurity;Username=deoca_sercurity_user;Password=RI06tIZmNayZsRciXQsaHIN2OgTOxnpj;SSL Mode=Require;Trust Server Certificate=true" Npgsql.EntityFrameworkCore.PostgreSQL -o Models -f
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // === Employee ===

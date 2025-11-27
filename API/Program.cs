@@ -6,30 +6,28 @@ using Microsoft.EntityFrameworkCore;
 using Minio;
 using Scalar.AspNetCore;
 
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 
-# region Minio
-// Add services to the container.
-
-builder.Services.AddSingleton<IMinioClient>(sp =>
-{
-    var client = new MinioClient()
-        .WithEndpoint("localhost", 9000)  // Hoặc IP/domain của bạn
-        .WithCredentials("admin", "Abcd1234")  // ← KIỂM TRA LẠI 2 GIÁ NÀY!
-        .WithSSL(false)  // Đổi thành true nếu dùng HTTPS
-        .Build();
-    return client;
-});
-
+#region Minio
+builder.Services.AddSingleton<IMinioClient>(_ =>
+    new MinioClient()
+        .WithEndpoint("localhost", 9000)
+        .WithCredentials("admin", "Abcd1234")
+        .WithSSL(false)
+        .Build()
+);
 #endregion
 
+// Controllers & OpenAPI
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-// Add DbContext
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));// Service Registration
 
+// Database
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+);
+
+// Repository registrations
 builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 builder.Services.AddScoped<IPositionRepository, PositionRepository>();
 builder.Services.AddScoped<ILocationRepository, LocationRepository>();
@@ -37,46 +35,63 @@ builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 builder.Services.AddScoped<IAttendanceLogRepository, AttendanceLogRepository>();
 
+// Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAttendanceLogService, AttendanceLogService>();
 builder.Services.AddScoped<IUploadImageService, UploadImageService>();
 
+// HttpClient insecure
+var insecureBaseUrl = builder.Configuration["ApiSettings:InsecureBaseUrl"];
+
 builder.Services.AddHttpClient("InsecureClient", client =>
 {
-    client.BaseAddress = new Uri("http://localhost:8000/"); // HTTP, không HTTPS
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    client.BaseAddress = new Uri(insecureBaseUrl!);
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
 {
-    ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true // BỎ QUA SSL
+    ServerCertificateCustomValidationCallback = (_, _, _, _) => true
 });
+
+// CORS
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
-    {
-        policy.SetIsOriginAllowed(_ => true)   // WARNING: only for local dev!
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
+        policy
+            .SetIsOriginAllowed(_ => true)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+    );
 });
 
-WebApplication app = builder.Build();
+# region appsettings
+builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+                     .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+# endregion
 
-// Configure the HTTP request pipeline.
+var app = builder.Build();
+
+#region Middleware & Endpoints
+
+// Chỉ map OpenAPI 1 lần
+app.MapOpenApi();
+app.MapScalarApiReference();
+
+// Force HTTP in Dev
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
     app.Use(async (context, next) =>
     {
-        context.Request.Scheme = "http";  // ép scheme về http
+        context.Request.Scheme = "http";
         await next();
     });
 }
-app.UseCors("AllowAll");
 
-//app.UseHttpsRedirection();
+app.UseCors("AllowAll");
 
 app.UseAuthorization();
 
 app.MapControllers();
+
+#endregion
 
 app.Run();
