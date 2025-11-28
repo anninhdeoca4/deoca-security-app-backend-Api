@@ -16,19 +16,11 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Position> Positions => Set<Position>();
         public virtual DbSet<Location> Locations => Set<Location>();
 
-        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        //{
-        //    if (!optionsBuilder.IsConfigured)
-        //    {
-        //        optionsBuilder.UseNpgsql("Host=db.kdaddxgrptddmulnfzzp.supabase.co; Database=postgres;Port=5432; Username=postgres; Password=Akaka0406*");
-        //    }
-        //}
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            optionsBuilder.UseNpgsql(
-                "Host=pg-22fa5ebb-project-4bf7.g.aivencloud.com;Port=10458;Database=defaultdb;Username=avnadmin;Password=AVNS_-CCBo0gbVQow3cAJWXM;SSL Mode=Require;Trust Server Certificate=true"
-            );
-        }
+//        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+//        {
+//            optionsBuilder.UseNpgsql(
+//"Host=nozomi.proxy.rlwy.net;Port=53940;Database=railway;Username=postgres;Password=BDJWFmpDNHANLEnHIZCzoBADUtWgXWzo;SSL Mode=Require;Trust Server Certificate=true");
+//        }
         // dotnet ef dbcontext scaffold "Host=dpg-d4k187ogjchc739s1oq0-a.oregon-postgres.render.com;Port=5432;Database=deoca_sercurity;Username=deoca_sercurity_user;Password=RI06tIZmNayZsRciXQsaHIN2OgTOxnpj;SSL Mode=Require;Trust Server Certificate=true" Npgsql.EntityFrameworkCore.PostgreSQL -o Models -f
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -42,7 +34,7 @@ namespace Infrastructure.Persistence
                 entity.Property(e => e.MSNV).HasMaxLength(10).IsRequired();
 
                 entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
-                entity.Property(e => e.Phone).HasMaxLength(15).IsRequired();
+                entity.Property(e => e.Phone).HasMaxLength(15);
                 entity.Property(e => e.Email).HasMaxLength(100);
                 entity.Property(e => e.AvatarUrl).HasMaxLength(500);
                 entity.Property(e => e.Status).HasDefaultValue(1);
@@ -50,8 +42,8 @@ namespace Infrastructure.Persistence
                 entity.HasIndex(e => e.MSHT).IsUnique();
                 entity.HasIndex(e => e.MSNV).IsUnique();
 
-                entity.HasIndex(e => e.Phone).IsUnique();
-                entity.HasIndex(e => e.Email).IsUnique();
+                //entity.HasIndex(e => e.Phone).IsUnique();
+                //entity.HasIndex(e => e.Email).IsUnique();
 
                 // SỬA: LocaltionId → LocationId
                 entity.HasOne<Location>()
@@ -89,12 +81,12 @@ namespace Infrastructure.Persistence
 
                 // VỊ TRÍ PHÒNG BAN - DÙNG ĐỂ KIỂM TRA CHẤM CÔNG
                 entity.Property(e => e.Longitude)
-                      .HasColumnType("double precision")
-                      .IsRequired(); // BẮT BUỘC
+                      .HasColumnType("double precision");
+
 
                 entity.Property(e => e.Latitude)
-                      .HasColumnType("double precision")
-                      .IsRequired(); // BẮT BUỘC
+                      .HasColumnType("double precision");
+                      
             });
 
             // === AttendanceLog ===

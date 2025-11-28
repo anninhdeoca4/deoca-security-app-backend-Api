@@ -15,9 +15,19 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
     private readonly IEmployeeRepository _employeeRepository = employeeRepository;
     private readonly IAttendanceLogRepository _attendanceLogRepository = attendanceLogRepository;
 
+    // Múi giờ Việt Nam
+    private static readonly TimeZoneInfo VietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
+
     // Cấu hình ca làm việc
     private const double MIN_WORKING_HOURS = 4.0;  // ~7h45' (8h - 15' buffer)
     private const double MAX_WORKING_HOURS = 13.0;   // 13h (12h + 1h buffer)
+
+    // Helper method để lấy thời gian Việt Nam
+    private static DateTime GetVietnamTime()
+    {
+        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, VietnamTimeZone);
+    }
+
     [HttpPost("register-employee")]
     public async Task<IActionResult> RegisterEmployee(
      [FromForm] IFormFile facePhoto,
@@ -65,7 +75,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             {
                 var err = await response.Content.ReadAsStringAsync();
                 Console.WriteLine($"AI Service Error: {err}");
-                return BaseResponse<string>.BadRequest("AI không nhận diện được khuôn mặt.").ToActionResult();  
+                return BaseResponse<string>.BadRequest("AI không nhận diện được khuôn mặt.").ToActionResult();
             }
         }
         catch (HttpRequestException ex)
@@ -94,6 +104,9 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
     [HttpPost("checkin")]
     public async Task<IActionResult> CheckIn([FromForm] IFormFile photo, [FromForm] string code, [FromForm] double latitude, [FromForm] double longitude)
     {
+        // Lấy thời gian Việt Nam
+        DateTime vietnamNow = GetVietnamTime();
+
         // === 1. Validate tọa độ ===
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
         {
@@ -154,7 +167,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             AttendanceLog newLog = new()
             {
                 MSHT = employee.MSHT,
-                CheckInTime = DateTime.Now,
+                CheckInTime = vietnamNow,
                 CheckInLongitude = longitude,
                 CheckInLatitude = latitude,
                 WorkingHours = 0.0
@@ -179,7 +192,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
         {
             // === TRƯỜNG HỢP 2: Có bản ghi chưa hoàn tất → Xử lý check-out ===
 
-            double hoursSinceCheckIn = (DateTime.Now - incompleteLog.CheckInTime).TotalHours;
+            double hoursSinceCheckIn = (vietnamNow - incompleteLog.CheckInTime).TotalHours;
 
             #region Validation thời gian checkout
             // Kiểm tra tối thiểu (cho phép checkout sớm 15 phút)
@@ -202,7 +215,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             #endregion
 
             // Thực hiện check-out
-            incompleteLog.CheckOutTime = DateTime.Now;
+            incompleteLog.CheckOutTime = vietnamNow;
             incompleteLog.CheckOutLongitude = longitude;
             incompleteLog.CheckOutLatitude = latitude;
 

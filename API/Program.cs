@@ -8,7 +8,18 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-#region Minio
+//
+// 1️⃣ Load cấu hình trước khi add services
+//
+builder.Configuration
+    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+
+//
+// 2️⃣ Register Services
+//
+
+// Minio
 builder.Services.AddSingleton<IMinioClient>(_ =>
     new MinioClient()
         .WithEndpoint("localhost", 9000)
@@ -16,13 +27,12 @@ builder.Services.AddSingleton<IMinioClient>(_ =>
         .WithSSL(false)
         .Build()
 );
-#endregion
 
-// Controllers & OpenAPI
+// Controllers + OpenAPI
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// Database
+// Database - DbContext
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
@@ -40,12 +50,13 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAttendanceLogService, AttendanceLogService>();
 builder.Services.AddScoped<IUploadImageService, UploadImageService>();
 
-// HttpClient insecure
+// HttpClient insecure (dev only)
 var insecureBaseUrl = builder.Configuration["ApiSettings:InsecureBaseUrl"];
 
 builder.Services.AddHttpClient("InsecureClient", client =>
 {
     client.BaseAddress = new Uri(insecureBaseUrl!);
+    client.Timeout = TimeSpan.FromSeconds(30);
 })
 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
 {
@@ -63,20 +74,21 @@ builder.Services.AddCors(options =>
     );
 });
 
-# region appsettings
-builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                     .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
-# endregion
 
+//
+// 3️⃣ Build app
+//
 var app = builder.Build();
 
-#region Middleware & Endpoints
+//
+// 4️⃣ Middleware & Endpoints
+//
 
-// Chỉ map OpenAPI 1 lần
+// OpenAPI
 app.MapOpenApi();
 app.MapScalarApiReference();
 
-// Force HTTP in Dev
+// Force HTTP in Dev (avoid SSL issues on localhost)
 if (app.Environment.IsDevelopment())
 {
     app.Use(async (context, next) =>
@@ -88,10 +100,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 
+// Authorization
 app.UseAuthorization();
 
+// Controllers
 app.MapControllers();
-
-#endregion
 
 app.Run();

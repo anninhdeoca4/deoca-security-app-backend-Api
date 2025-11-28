@@ -179,8 +179,6 @@ namespace Application.Services
                 return null;
 
             // 3. Xác định khoảng ngày
-            var startDate = new DateOnly(year, month, 1);
-            var endDate = startDate.AddMonths(1).AddDays(-1);
             var totalDaysInMonth = DateTime.DaysInMonth(year, month);
 
             // 4. Lấy log của nhân viên trong tháng
@@ -198,11 +196,11 @@ namespace Application.Services
             {
                 DateTime currentDate = new DateTime(year, month, day);
 
-                // Tìm các log giao với ngày hiện tại
+                // FIXED: Chấp nhận log chưa checkout
                 var dayLogs = logs
                     .Where(l =>
                         l.CheckInTime.Date <= currentDate &&
-                        l.CheckOutTime.Value.Date >= currentDate)
+                        (l.CheckOutTime == null || l.CheckOutTime.Value.Date >= currentDate))
                     .ToList();
 
                 string status = "-";
@@ -212,37 +210,33 @@ namespace Application.Services
                 string checkOutDisplay = "-";
                 string noteDisplay = "-";
 
-                var firstLogOfDay = dayLogs.FirstOrDefault(); // để lấy tọa độ đúng ngày
+                var firstLogOfDay = dayLogs.FirstOrDefault();
 
                 foreach (var log in dayLogs)
                 {
-                    bool isNightShift = log.CheckInTime.Date != log.CheckOutTime.Value.Date;
+                    bool hasCheckout = log.CheckOutTime != null;
+                    bool isNightShift = hasCheckout && log.CheckInTime.Date != log.CheckOutTime.Value.Date;
 
-                    // Giờ bắt đầu trong ngày
+                    // START TIME
                     DateTime start = log.CheckInTime.Date == currentDate
                         ? log.CheckInTime
-                        : currentDate.Date; // 00:00
+                        : currentDate.Date;
 
-                    // Giờ kết thúc trong ngày
-                    DateTime end = log.CheckOutTime.Value.Date == currentDate
-                        ? log.CheckOutTime.Value
-                        : currentDate.Date.AddDays(1); // 24:00
+                    // END TIME (fix null checkout → dùng 24:00)
+                    DateTime end = hasCheckout
+                        ? (log.CheckOutTime!.Value.Date == currentDate
+                            ? log.CheckOutTime.Value
+                            : currentDate.Date.AddDays(1))
+                        : currentDate.Date.AddDays(1);
 
-                    // Hiển thị 24:00
+                    // Format 24:00
                     string endStr = end.TimeOfDay == TimeSpan.Zero && end.Date > currentDate
                         ? "24:00"
                         : end.ToString("HH:mm");
 
                     timeDisplay += $"{start:HH:mm}-{endStr}; ";
 
-                    // Ngày kết thúc thật → gán checkout + totalHours
-                    if (log.CheckOutTime.Value.Date == currentDate)
-                    {
-                        checkOutDisplay = log.CheckOutTime.Value.ToString("HH:mm");
-                        _totalHours = (log.CheckOutTime.Value - log.CheckInTime).TotalHours;
-                    }
-
-                    // Ngày bắt đầu thật → gán checkin + note ca đêm
+                    // Gán checkin
                     if (log.CheckInTime.Date == currentDate)
                     {
                         checkInDisplay = log.CheckInTime.ToString("HH:mm");
@@ -253,10 +247,21 @@ namespace Application.Services
                             noteDisplay = log.Note;
                     }
 
+                    // Gán checkout nếu có
+                    if (hasCheckout && log.CheckOutTime!.Value.Date == currentDate)
+                    {
+                        checkOutDisplay = log.CheckOutTime.Value.ToString("HH:mm");
+                        _totalHours = (log.CheckOutTime.Value - log.CheckInTime).TotalHours;
+                    }
+                    else if (!hasCheckout && log.CheckInTime.Date == currentDate)
+                    {
+                        checkOutDisplay = "-"; // CHƯA CHECKOUT
+                    }
+
                     status = "1";
                 }
 
-                // Xóa dấu ; cuối
+                // Remove trailing "; "
                 if (timeDisplay.EndsWith("; "))
                     timeDisplay = timeDisplay[..^2];
 
@@ -274,8 +279,6 @@ namespace Application.Services
                     CheckOutLongtitude = firstLogOfDay?.CheckOutLongitude
                 });
             }
-
-
 
             // 7. Tính tổng hợp
             var workdays = logs.Count(l => l.IsFullManDay == true);

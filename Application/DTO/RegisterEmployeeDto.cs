@@ -8,10 +8,10 @@ namespace Application.DTO
 {
     public class RegisterEmployeeDto
     {
-        public string MSHT { get; set; } = string.Empty;
-        public string MSNV { get; set; } = string.Empty;
+        public required string MSHT { get; set; } = string.Empty;
+        public required string MSNV { get; set; } = string.Empty;
         public required string Name { get; set; }
-        public required string Phone { get; set; }
+        public string? Phone { get; set; }
         public string? Email { get; set; }
         public string? AvatarUrl { get; set; }
         public required int PositionId { get; set; }
