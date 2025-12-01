@@ -251,7 +251,7 @@ namespace Application.Services
                     if (hasCheckout && log.CheckOutTime!.Value.Date == currentDate)
                     {
                         checkOutDisplay = log.CheckOutTime.Value.ToString("HH:mm");
-                        _totalHours = (log.CheckOutTime.Value - log.CheckInTime).TotalHours;
+                        _totalHours = log.WorkingHours ?? 0;
                     }
                     else if (!hasCheckout && log.CheckInTime.Date == currentDate)
                     {
@@ -269,7 +269,7 @@ namespace Application.Services
                 {
                     Day = day,
                     Status = status,
-                    Hours = _totalHours,
+                    Hours = Math.Round(_totalHours,2),
                     CheckIn = checkInDisplay,
                     CheckOut = checkOutDisplay,
                     Note = noteDisplay,

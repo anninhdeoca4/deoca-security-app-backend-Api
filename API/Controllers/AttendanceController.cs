@@ -30,6 +30,117 @@ public class AttendanceController(IAttendanceLogService attendanceLogService) : 
         AttendanceLogDetailDto? detail = await attendanceLogService.GetEmployeeMonthlyDetailAsync(msnv, year, month);
         return BaseResponse<AttendanceLogDetailDto>.SuccessReturn(detail ?? new()).ToActionResult();
     }
+    [HttpGet("export-detail/{year:int}/{month:int}/detail/{msnv}")]
+    public async Task<IActionResult> ExportEmployeeDetailExcel(int year, int month, string msnv)
+    {
+        var detail = await attendanceLogService.GetEmployeeMonthlyDetailAsync(msnv, year, month);
+
+        if (detail == null)
+            return NotFound("Không tìm thấy nhân viên hoặc dữ liệu chấm công.");
+
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add($"ChiTiet_{detail.MSHT}");
+
+        int row = 1;
+
+        // ===== HEADER CÔNG TY =====
+        ws.Range(row, 1, row, 5).Merge();
+        ws.Cell(row, 1).Value = "CÔNG TY CỔ PHẦN AN NINH ĐÈO CẢ";
+        ws.Cell(row, 1).Style.Font.Bold = true;
+        ws.Cell(row, 1).Style.Font.FontSize = 14;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        row++;
+
+        ws.Range(row, 1, row, 5).Merge();
+        ws.Cell(row, 1).Value = "32 Thạch Thị Thanh - Phường Tân Định - TP HCM";
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        ws.Cell(row, 1).Style.Font.FontSize = 11;
+        row += 2;
+
+        // ===== TIÊU ĐỀ CHÍNH =====
+        ws.Range(row, 1, row, 5).Merge();
+        ws.Cell(row, 1).Value = "CHI TIẾT CHẤM CÔNG";
+        ws.Cell(row, 1).Style.Font.Bold = true;
+        ws.Cell(row, 1).Style.Font.FontSize = 13;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        row++;
+
+        ws.Range(row, 1, row, 5).Merge();
+        ws.Cell(row, 1).Value = $"Tháng {month}/{year}";
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        row += 2;
+
+        // ===== THÔNG TIN NHÂN VIÊN =====
+
+        // Hàng MSHT
+        ws.Cell(row, 1).Value = "MSHT:";
+        ws.Cell(row, 2).Value = detail.MSHT;
+        row++;
+
+        // Hàng họ tên
+        ws.Cell(row, 1).Value = "Họ tên:";
+        ws.Cell(row, 2).Value = detail.FullName;
+        row++;
+
+        // Hàng vị trí
+        ws.Cell(row, 1).Value = "Vị trí:";
+        ws.Cell(row, 2).Value = detail.Position;
+        row++;
+
+        // Hàng phòng ban
+        ws.Cell(row, 1).Value = "Phòng ban:";
+        ws.Cell(row, 2).Value = detail.Department;
+        row++;
+
+        // ===== HEADER BẢNG =====
+        ws.Cell(row, 1).Value = "Ngày";
+        ws.Cell(row, 2).Value = "Chấm công vào";
+        ws.Cell(row, 3).Value = "Chấm công ra";
+        ws.Cell(row, 4).Value = "Giờ làm";
+        ws.Cell(row, 5).Value = "Ghi chú";
+
+        var header = ws.Range(row, 1, row, 5);
+        header.Style.Font.Bold = true;
+        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#D9D9D9");
+        header.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        header.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        header.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        row++;
+
+        // ===== DATA =====
+        foreach (var d in detail.Days)
+        {
+            ws.Cell(row, 1).Value = d.Day;
+            ws.Cell(row, 2).Value = d.CheckIn;
+            ws.Cell(row, 3).Value = d.CheckOut;
+            ws.Cell(row, 4).Value = d.Hours;
+            ws.Cell(row, 5).Value = d.Note;
+
+            ws.Range(row, 1, row, 5).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            ws.Range(row, 1, row, 5).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+            ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            row++;
+        }
+
+        // ===== FORMAT =====
+        ws.Columns().AdjustToContents();
+        ws.Column(5).Width = 40; // cột ghi chú rộng hơn
+
+        // ===== TRẢ FILE =====
+        using var stream = new MemoryStream();
+        wb.SaveAs(stream);
+        stream.Position = 0;
+
+        return File(
+            stream.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"ChiTietChamCong_{detail.MSHT}_{month:00}_{year}.xlsx"
+        );
+    }
+
+
     [HttpGet("export-full")]
     public async Task<IActionResult> ExportFullAttendance(int month, int year, bool isSimplify)
     {
