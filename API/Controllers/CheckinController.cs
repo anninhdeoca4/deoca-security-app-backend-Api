@@ -168,6 +168,7 @@ public class CheckInController(IHttpClientFactory httpClientFactory, IEmployeeRe
             {
                 MSHT = employee.MSHT,
                 CheckInTime = vietnamNow,
+                CheckOutTime = null,
                 CheckInLongitude = longitude,
                 CheckInLatitude = latitude,
                 WorkingHours = 0.0
