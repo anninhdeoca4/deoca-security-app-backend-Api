@@ -81,7 +81,7 @@ namespace Application.Services
                         DateTime end = log.CheckOutTime ?? new DateTime(year, month, day, 23, 59, 59);
                         if (end.Day != day) end = new DateTime(year, month, day, 23, 59, 59);
 
-                        dailyHours += (end - start).TotalHours;
+                        dailyHours += log.WorkingHours ?? 0;
                     }
 
                     if (isSimplify)
@@ -231,7 +231,7 @@ namespace Application.Services
                 {
                     Day = day,
                     Status = status,
-                    Hours = Math.Round(totalHours, 2),
+                    Hours = lastLog?.WorkingHours,
                     CheckIn = firstLog?.CheckInTime.ToString("HH:mm") ?? "-",
                     CheckOut = lastLog?.CheckOutTime?.ToString("HH:mm") ?? "-",
                     Note = firstLog?.Note ?? "-",
