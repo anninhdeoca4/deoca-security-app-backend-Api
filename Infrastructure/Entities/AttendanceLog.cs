@@ -3,7 +3,7 @@
     public class AttendanceLog
     {
         public int Id { get; set; }
-        public string? MSHT { get; set; }
+        public required string MSHT { get; set; }
         public DateTime CheckInTime { get; set; }
         public DateTime? CheckOutTime { get; set; }
         public double? CheckInLatitude { get; set; }

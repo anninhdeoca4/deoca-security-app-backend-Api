@@ -52,6 +52,8 @@ namespace Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<string>("MSHT")
+                        .IsRequired()
+                        .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
                     b.Property<string>("Note")
@@ -59,10 +61,12 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<string>("Off_site_Evidence_Image_Url")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("On_site_Evidence_Image_Url")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<double?>("WorkingHours")
                         .HasColumnType("double precision");
@@ -245,7 +249,8 @@ namespace Infrastructure.Migrations
                     b.HasOne("Infrastructure.Entities.Employee", "Employee")
                         .WithMany("AttendanceLogs")
                         .HasForeignKey("MSHT")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Employee");
                 });

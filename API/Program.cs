@@ -49,6 +49,7 @@ builder.Services.AddScoped<IAttendanceLogRepository, AttendanceLogRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAttendanceLogService, AttendanceLogService>();
 builder.Services.AddScoped<IUploadImageService, UploadImageService>();
+builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 
 // HttpClient insecure (dev only)
 var insecureBaseUrl = builder.Configuration["ApiSettings:InsecureBaseUrl"];

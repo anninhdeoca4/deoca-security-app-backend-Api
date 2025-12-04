@@ -4,6 +4,7 @@ using Infrastructure.GenericRepository.Read;
 
 namespace Infrastructure.Repositories;
 
-public interface IEmployeeRepository : IReadRepository<Employee>, ICreateRepository<Employee>, IUpdateRepository<Employee>, IDeleteRepository
+public interface IEmployeeRepository : IReadRepository<Employee>, ICreateRepository<Employee>, IDeleteRepository
 {
+    Task UpdateAsync(string MSHT, Employee entity);
 }

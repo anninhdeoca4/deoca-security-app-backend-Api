@@ -16,12 +16,19 @@ namespace Infrastructure.Persistence
         public virtual DbSet<Position> Positions => Set<Position>();
         public virtual DbSet<Location> Locations => Set<Location>();
 
-//        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-//        {
-//            optionsBuilder.UseNpgsql(
-//"Host=nozomi.proxy.rlwy.net;Port=53940;Database=railway;Username=postgres;Password=BDJWFmpDNHANLEnHIZCzoBADUtWgXWzo;SSL Mode=Require;Trust Server Certificate=true");
-//        }
+        //        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        //        {
+        //            optionsBuilder.UseNpgsql(
+        //"Host=nozomi.proxy.rlwy.net;Port=53940;Database=railway;Username=postgres;Password=BDJWFmpDNHANLEnHIZCzoBADUtWgXWzo;SSL Mode=Require;Trust Server Certificate=true");
+        //        }
         // dotnet ef dbcontext scaffold "Host=dpg-d4k187ogjchc739s1oq0-a.oregon-postgres.render.com;Port=5432;Database=deoca_sercurity;Username=deoca_sercurity_user;Password=RI06tIZmNayZsRciXQsaHIN2OgTOxnpj;SSL Mode=Require;Trust Server Certificate=true" Npgsql.EntityFrameworkCore.PostgreSQL -o Models -f
+        //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        //{
+        //    if (!optionsBuilder.IsConfigured)
+        //    {
+        //        optionsBuilder.UseNpgsql("Host=localhost;Port=5432;Database=dc_database;Username=postgres;Password=Abcd1234");
+        //    }
+        //}
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // === Employee ===
@@ -103,6 +110,12 @@ namespace Infrastructure.Persistence
                 entity.Property(e => e.CheckInLatitude).HasColumnType("double precision");
                 entity.Property(e => e.CheckOutLongitude).HasColumnType("double precision");
                 entity.Property(e => e.CheckOutLatitude).HasColumnType("double precision");
+
+                entity.Property(e => e.On_site_Evidence_Image_Url).HasMaxLength(500);
+                entity.Property(e => e.Off_site_Evidence_Image_Url).HasMaxLength(500);
+
+                entity.Property(e => e.WorkingHours).HasColumnType("double precision");
+                entity.Property(e => e.MSHT).HasMaxLength(10).IsRequired();
 
                 entity.HasOne(a => a.Employee)
                       .WithMany(e => e.AttendanceLogs)

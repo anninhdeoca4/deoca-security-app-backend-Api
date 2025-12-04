@@ -37,7 +37,6 @@ namespace Infrastructure.Persistence
         {
             return await _dbSet.AsNoTracking().FirstOrDefaultAsync(predicate);
         }
-
         public async Task<IEnumerable<Department>> GetsAsync()
         {
             return await _dbSet.AsNoTracking().ToListAsync();
