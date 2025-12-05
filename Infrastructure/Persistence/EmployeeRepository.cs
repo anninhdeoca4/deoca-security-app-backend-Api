@@ -55,4 +55,13 @@ public class EmployeeRepository : IEmployeeRepository
         _context.Entry(existingEmployee).CurrentValues.SetValues(entity);
         await _context.SaveChangesAsync();
     }
+
+    public async Task DeleteByMshtAsync(string msht)
+    {
+        var employee = await _dbSet.FirstOrDefaultAsync(e => e.MSHT == msht);
+        if (employee is null) return;
+
+        _dbSet.Remove(employee);
+        await _context.SaveChangesAsync();
+    }
 }
